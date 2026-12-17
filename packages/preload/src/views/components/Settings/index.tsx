@@ -22,7 +22,7 @@ export function SettingsDrawer() {
   // The Map isn't reactive on its own; the tick is bumped from register/unregister.
   const entries = createMemo(() => (drawerState.tick, listEntries()));
   const active = createMemo(() =>
-    drawerState.activeId !== null ? getEntry(drawerState.activeId) : undefined,
+    (drawerState.tick, drawerState.activeId !== null ? getEntry(drawerState.activeId) : undefined),
   );
 
   onMount(() => {

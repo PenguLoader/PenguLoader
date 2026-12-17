@@ -46,8 +46,9 @@ export const riot: {
 } = {};
 
 function bumpTick() {
-  setDrawerState('tick', t => t + 1);
+  // First, so a page that re-reads the registry on the tick finds its slot.
   riot.changed?.();
+  setDrawerState('tick', t => t + 1);
 }
 
 // =============================================================================
