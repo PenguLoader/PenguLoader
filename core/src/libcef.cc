@@ -16,12 +16,20 @@ static void fix_browser_background(const void *rladdr)
     const char *pattern = "55 48 89 E5 83 FA 01 74 ?? 83 FA 02 75 ??";
 #endif
     using Fn = decltype(&get_background_color);
-    static hook::Hook<Fn> GetBackgroundColor;
     // Find CefContext::GetBackgroundColor()
     auto func = reinterpret_cast<Fn>(dylib::find_memory(rladdr, pattern));
 
     if (func != nullptr)
+    {
+#if OS_WIN
+        // Nothing of the original is wanted, so it is made to return zero,
+        // which is what get_background_color answers.
+        hook::return_zero((void *)func);
+#elif OS_MAC
+        static hook::Hook<Fn> GetBackgroundColor;
         GetBackgroundColor.hook(func, get_background_color);
+#endif
+    }
 }
 
 bool check_libcef_version(bool is_browser)

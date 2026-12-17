@@ -15,6 +15,7 @@
 
 add_executable(pengu-tests
     main.cc
+    hook_test.cc
     range_test.cc
     path_test.cc
     config_test.cc
