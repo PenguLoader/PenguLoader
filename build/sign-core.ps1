@@ -21,7 +21,7 @@
   appended certificate table — so the digest comes out bit-identical before and
   after code signing.
 
-  This file and boot/trust.cc are two halves of one definition. A disagreement
+  This file and core/boot/trust.cc are two halves of one definition. A disagreement
   between them ships as a release that silently refuses to activate, which is
   what -Verify exists to catch.
 
@@ -38,7 +38,7 @@
 
 .PARAMETER PublicKey
   Hex or comma-separated bytes of the public point(s), for -Verify. Paste
-  straight out of boot/trust_key.h: 64 bytes for the primary key alone, or 128
+  straight out of core/boot/trust_key.h: 64 bytes for the primary key alone, or 128
   when a successor has been announced, in which case either is accepted.
 
 .EXAMPLE
@@ -46,7 +46,7 @@
   # then send bin/core.dll for Authenticode signing
 
 .EXAMPLE
-  $pub = (Select-String boot/trust_key.h -Pattern '0x[0-9A-F]{2}' -AllMatches |
+  $pub = (Select-String core/boot/trust_key.h -Pattern '0x[0-9A-F]{2}' -AllMatches |
           ForEach-Object { $_.Matches.Value }) -join ''
   ./build/sign-core.ps1 -Core signed/ -Verify -PublicKey $pub
 #>

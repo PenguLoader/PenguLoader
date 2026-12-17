@@ -39,7 +39,7 @@ jobs:
       actions: write
 
     steps:
-      # No submodules: this job only needs build/sign-core.ps1, boot/trust_key.h
+      # No submodules: this job only needs build/sign-core.ps1, core/boot/trust_key.h
       # and build/setup.iss, none of which live in one.
       - name: Checkout repository
         uses: actions/checkout@v7
@@ -66,8 +66,8 @@ jobs:
       - name: Refuse to release on the development trust key
         shell: bash
         run: |
-          if grep -qE 'PENGU_TRUST_KEY_IS_DEV[[:space:]]*=[[:space:]]*true' boot/trust_key.h; then
-            echo "::error file=boot/trust_key.h::Still on the development trust key. Run build/new-trust-key.ps1 in the signing environment, replace PENGU_TRUST_PUBKEY, store the private half as PENGU_TRUST_KEY, and set PENGU_TRUST_KEY_IS_DEV to false."
+          if grep -qE 'PENGU_TRUST_KEY_IS_DEV[[:space:]]*=[[:space:]]*true' core/boot/trust_key.h; then
+            echo "::error file=core/boot/trust_key.h::Still on the development trust key. Run build/new-trust-key.ps1 in the signing environment, replace PENGU_TRUST_PUBKEY, store the private half as PENGU_TRUST_KEY, and set PENGU_TRUST_KEY_IS_DEV to false."
             exit 1
           fi
 
@@ -131,7 +131,7 @@ jobs:
       - name: Verify the signed core against the shipped boot
         shell: pwsh
         run: |
-          $pub = (Select-String -Path boot/trust_key.h -Pattern '0x[0-9A-F]{2}' -AllMatches |
+          $pub = (Select-String -Path core/boot/trust_key.h -Pattern '0x[0-9A-F]{2}' -AllMatches |
                   ForEach-Object { $_.Matches.Value }) -join ''
           ./build/sign-core.ps1 -Core signed/ -Verify -PublicKey $pub
 
@@ -179,6 +179,12 @@ jobs:
       # published, so the finished run offers exactly one Windows download and
       # nobody ships the wrong one by accident. The macOS artifact is already
       # signed by the workload's own codesign and is left alone.
+      #
+      # Nothing here creates the GitHub release; that is done by hand. When it
+      # is, no .zip asset may end in a digit (optionally plus -stable) before
+      # .zip, e.g. pengu-v1.2.0.zip. v1.1.6's updater takes the first asset on
+      # releases/latest matching (\d+\.?)(?:-stable)?\.zip and xcopies it over
+      # its install. Name it like the artifacts below: ...-windows.zip.
       - name: Delete unsigned artifacts
         uses: geekyeggo/delete-artifact@v5
         with:
