@@ -14,8 +14,8 @@ on:
   # and needs no secrets at all.
   #
   # An unsigned payload is complete and runnable but cannot activate — the boot
-  # requires both the embedded signature and Authenticode, and a build that
-  # skipped signing has neither. That is intentional, not a gap.
+  # requires the embedded Pengu signature, and a build that skipped release.yml
+  # does not have it. That is intentional, not a gap.
   workflow_call:
 
 jobs:

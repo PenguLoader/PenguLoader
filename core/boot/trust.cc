@@ -2,8 +2,6 @@
 #include "trust_key.h"
 
 #include <bcrypt.h>
-#include <softpub.h>
-#include <wintrust.h>
 
 #include <cstring>
 #include <vector>
@@ -279,40 +277,6 @@ namespace
         BCryptCloseAlgorithmProvider(alg, 0);
         return ok;
     }
-
-    /// Authenticode, publisher-agnostic. WTD_LIFETIME_SIGNING_FLAG accepts a
-    /// signature from an expired certificate only when it was timestamped
-    /// inside the validity window — ours always is — and rejects
-    /// expired-and-untimestamped outright. Revocation is cache-only because
-    /// this check gates the client starting; a flaky network must not add
-    /// seconds to every launch.
-    bool authenticode_ok(HANDLE file, const fs::path &path)
-    {
-        auto native = path.wstring();
-
-        WINTRUST_FILE_INFO fileInfo{};
-        fileInfo.cbStruct = sizeof(fileInfo);
-        fileInfo.pcwszFilePath = native.c_str();
-        fileInfo.hFile = file;
-
-        GUID action = WINTRUST_ACTION_GENERIC_VERIFY_V2;
-
-        WINTRUST_DATA data{};
-        data.cbStruct = sizeof(data);
-        data.dwUIChoice = WTD_UI_NONE;
-        data.fdwRevocationChecks = WTD_REVOKE_WHOLECHAIN;
-        data.dwUnionChoice = WTD_CHOICE_FILE;
-        data.pFile = &fileInfo;
-        data.dwStateAction = WTD_STATEACTION_VERIFY;
-        data.dwProvFlags = WTD_CACHE_ONLY_URL_RETRIEVAL | WTD_LIFETIME_SIGNING_FLAG;
-
-        LONG status = WinVerifyTrust(static_cast<HWND>(INVALID_HANDLE_VALUE), &action, &data);
-
-        data.dwStateAction = WTD_STATEACTION_CLOSE;
-        WinVerifyTrust(static_cast<HWND>(INVALID_HANDLE_VALUE), &action, &data);
-
-        return status == ERROR_SUCCESS;
-    }
 }
 
 const char *trust::describe(Result r)
@@ -326,7 +290,6 @@ const char *trust::describe(Result r)
     case Result::Malformed:       return "is not a PE this boot can verify";
     case Result::Unsigned:        return "was never signed, and an unsigned build cannot be activated";
     case Result::BadSignature:    return "is not signed by a key this boot trusts";
-    case Result::NotAuthenticode: return "failed Authenticode verification";
     case Result::IoError:         return "could not be read";
     }
     return "unknown";
@@ -364,22 +327,10 @@ trust::Result trust::verify(HANDLE file, const fs::path &core)
     if (!trusted)
         return Result::BadSignature;
 
-#ifdef _DEBUG
-    // Development builds skip Authenticode: locally-built cores are unsigned,
-    // and without this nobody can run what they just compiled.
-    //
-    // Compile-time rather than a runtime bypass file on purpose. A file would
-    // have to live somewhere only an administrator can write, which is one
-    // more thing to get wrong at install time, and it would exist in Release
-    // builds as something to find and abuse. This way the Release boot has no
-    // bypass at all. The embedded signature is still enforced above, so a
-    // debug boot is not an open door.
-    (void)&authenticode_ok;
+    // The embedded signature is the whole check. Code signing (Authenticode)
+    // is not required: releases are not code-signed by default, and a boot
+    // that asked for it would refuse every one of them.
     (void)core;
-#else
-    if (!authenticode_ok(file, core))
-        return Result::NotAuthenticode;
-#endif
 
     return Result::Ok;
 }

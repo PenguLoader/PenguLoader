@@ -2,20 +2,13 @@
 
 // Trust checks the boot runs before injecting anything.
 //
-// Two independent gates, both required:
+// One gate: a signature embedded in core.dll itself, made with Pengu's own key
+// (the public half is baked into the boot). It is the authority on *what may
+// load*.
 //
-//   1. A signature embedded in core.dll itself, made with Pengu's own key (the
-//      public half is baked into the boot). This is the authority on *what may
-//      load*.
-//   2. Authenticode on core.dll — publisher-agnostic, because the embedded
-//      signature already fixes the bytes. It exists so that an attacker who
-//      somehow got hold of the signing key would ALSO need a code-signing
-//      certificate.
-//
-// Deliberately not gated on the code-signing certificate's identity: pinning
-// SignPath's thumbprint would make certificate renewal a boot-replacement
-// event, and "signed by SignPath Foundation" is a weak claim anyway — that
-// certificate is shared across many unrelated open-source projects.
+// Code signing (Authenticode) is not checked. It used to be a second gate, so
+// that a stolen signing key was not enough on its own; releases are not
+// code-signed by default, so the boot cannot ask for it.
 //
 // ---------------------------------------------------------------------------
 // The embedded signature
@@ -64,7 +57,6 @@ namespace trust
         Malformed,         // ours, but not a PE we can hash deterministically
         Unsigned,          // the signature field is empty: never signed
         BadSignature,      // present, but not made by a key this boot trusts
-        NotAuthenticode,   // failed WinVerifyTrust
         IoError,           // couldn't read core.dll
     };
 
@@ -76,8 +68,7 @@ namespace trust
     /// Verify `core`, reading it through `file`.
     ///
     /// `file` must be a handle to `core` opened with write sharing denied —
-    /// both the signature check and the Authenticode check run against that
-    /// handle, so the bytes verified are the bytes that stay on disk while we
-    /// inject.
+    /// the signature check runs against that handle, so the bytes verified
+    /// are the bytes that stay on disk while we inject.
     Result verify(HANDLE file, const std::filesystem::path &core);
 }
