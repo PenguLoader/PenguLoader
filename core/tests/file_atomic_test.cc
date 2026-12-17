@@ -2,8 +2,11 @@
 
 #include "utils/file_atomic.h"
 
+#include <atomic>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <thread>
 #include <iterator>
 #include <string>
 
@@ -57,9 +60,38 @@ TEST_CASE("a failed atomic write leaves the target as it was")
     const std::string old = R"({"kept":true})";
     REQUIRE(file::write_file_atomic(target, old.data(), old.size()));
 
-    // A directory where the temp file should go: the temp cannot be opened.
-    fs::create_directory(dir.path / "datastore.tmp");
+    // A directory with something in it cannot be replaced by a file: the
+    // temp is written, the move fails, and the temp is taken away again.
+    const fs::path blocked = dir.path / "blocked";
+    fs::create_directory(blocked);
+    REQUIRE(file::write_file_atomic(blocked / "inside", old.data(), old.size()));
+
     const std::string fresh = "{}";
-    CHECK_FALSE(file::write_file_atomic(target, fresh.data(), fresh.size()));
+    CHECK_FALSE(file::write_file_atomic(blocked, fresh.data(), fresh.size()));
+    CHECK(fs::is_directory(blocked));
+    CHECK(read_all(blocked / "inside") == old);
     CHECK(read_all(target) == old);
+    CHECK(std::distance(fs::directory_iterator(dir.path), fs::directory_iterator()) == 2);
+}
+
+TEST_CASE("two writers of one file each leave it whole")
+{
+    TempDir dir;
+    const fs::path target = dir.path / "shared.json";
+    const std::string a(4096, 'a'), b(64, 'b');
+
+    std::atomic<int> failed{0};
+    auto writer = [&](const std::string &body) {
+        for (int i = 0; i < 200; i++)
+            if (!file::write_file_atomic(target, body.data(), body.size()))
+                failed++;
+    };
+    std::thread first(writer, std::cref(a)), second(writer, std::cref(b));
+    first.join();
+    second.join();
+
+    CHECK(failed == 0);
+    const std::string last = read_all(target);
+    CHECK((last == a || last == b));
+    CHECK(std::distance(fs::directory_iterator(dir.path), fs::directory_iterator()) == 1);
 }

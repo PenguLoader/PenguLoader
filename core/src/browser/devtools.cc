@@ -64,12 +64,15 @@ struct DevToolsLifeSpan : CefRefCount<cef_life_span_handler_t>
 
         setup_devtools_window(window);
         host->base.release(&host->base);
+        // CEF hands a callback its own reference to each object argument.
+        browser->base.release(&browser->base);
     };
 
     void _on_before_close(cef_browser_t* browser)
     {
         // Remove devtools handle.
         devtools_map_.erase(parent_id_);
+        browser->base.release(&browser->base);
     };
 };
 

@@ -126,24 +126,22 @@ static V8Value *v8_load_datastore(V8Value *const args[], int argc)
             return;
         }
 
-        // Heap-allocate the string struct so the renderer-side resolver can
-        // own it across the thread hop without lifetime games.
-        auto *json = new cef_string_t{};
+        cef_string_t json{};
         if (buffer != nullptr)
         {
             transform_data(buffer, length);
-            cef_string_from_utf8((char *)buffer, length, json);
+            cef_string_from_utf8((char *)buffer, length, &json);
             free(buffer);
         }
 
-        if (json->length == 0)
-            cef_string_from_ascii("{}", 2, json);
+        // The resolver owns the text by value: it is skipped when the page
+        // has navigated away, and a raw pointer would then never be freed.
+        std::u16string text = json.length ? std::u16string(reinterpret_cast<const char16_t *>(json.str), json.length) : u"{}";
+        cef_string_clear(&json);
 
-        task->resolve([json]() -> V8Value * {
-            V8Value *v = V8Value::string(json);
-            cef_string_clear(json);
-            delete json;
-            return v;
+        task->resolve([text]() -> V8Value * {
+            CefStr str(text);
+            return V8Value::string(&str);
         });
     });
 

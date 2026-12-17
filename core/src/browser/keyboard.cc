@@ -18,13 +18,15 @@ static int CEF_CALLBACK Hooked_OnPreKeyEvent(
     int* is_keyboard_shortcut)
 {
     int code = event->windows_key_code;
-    bool ctrl_shift =
+    // Both keys held, not either: `modifiers & both` alone is true for Shift+R.
+    const uint32_t both =
 #if OS_MAC
         // use command + options (alt) on mac
-        (event->modifiers & (EVENTFLAG_COMMAND_DOWN | EVENTFLAG_ALT_DOWN));
+        EVENTFLAG_COMMAND_DOWN | EVENTFLAG_ALT_DOWN;
 #else
-        (event->modifiers & (EVENTFLAG_CONTROL_DOWN | EVENTFLAG_SHIFT_DOWN));
+        EVENTFLAG_CONTROL_DOWN | EVENTFLAG_SHIFT_DOWN;
 #endif
+    bool ctrl_shift = (event->modifiers & both) == both;
 
     if (event->focus_on_editable_field)
         goto _next;
