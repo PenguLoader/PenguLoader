@@ -18,26 +18,31 @@ static int CEF_CALLBACK Hooked_OnPreKeyEvent(
     int* is_keyboard_shortcut)
 {
     int code = event->windows_key_code;
-    bool ctrl_shift =
+    // Both keys held, not either: `modifiers & both` alone is true for Shift+R.
+    const uint32_t both =
 #if OS_MAC
         // use command + options (alt) on mac
-        (event->modifiers & (EVENTFLAG_COMMAND_DOWN | EVENTFLAG_ALT_DOWN));
+        EVENTFLAG_COMMAND_DOWN | EVENTFLAG_ALT_DOWN;
 #else
-        (event->modifiers & (EVENTFLAG_CONTROL_DOWN | EVENTFLAG_SHIFT_DOWN));
+        EVENTFLAG_CONTROL_DOWN | EVENTFLAG_SHIFT_DOWN;
 #endif
+    bool ctrl_shift = (event->modifiers & both) == both;
 
     if (event->focus_on_editable_field)
+        goto _next;
+
+    // Key-down only: acting on the key-up too reloads twice and asks the
+    // restart question twice. The key-up goes on to the page.
+    if (event->type != KEYEVENT_RAWKEYDOWN && event->type != KEYEVENT_KEYDOWN)
         goto _next;
 
     if (code == VK_F12 || (ctrl_shift && code == 'I'))
     {
         browser::open_devtools(browser);
-        return true;
     }
     else if (ctrl_shift && code == 'R')
     {
         browser->reload_ignore_cache(browser);
-        return true;
     }
     else if (ctrl_shift && code == VK_RETURN)
     {
@@ -46,9 +51,18 @@ static int CEF_CALLBACK Hooked_OnPreKeyEvent(
             auto frame = browser->get_main_frame(browser);
             frame->execute_java_script(frame,
                 &u"fetch('/riotclient/kill-and-restart-ux', { method: 'POST' })"_s, nullptr, 1);
+            frame->base.release(&frame->base);
         }
-        return true;
     }
+    else
+    {
+        goto _next;
+    }
+
+    // Handled here, not forwarded: the browser reference CEF handed to this
+    // callback would have been released by the original handler.
+    browser->base.release(&browser->base);
+    return true;
 
 _next:
     return OnPreKeyEvent(self, browser, event, os_event, is_keyboard_shortcut);

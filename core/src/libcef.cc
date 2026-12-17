@@ -24,6 +24,25 @@ static void fix_browser_background(const void *rladdr)
         GetBackgroundColor.hook(func, get_background_color);
 }
 
+// On Windows this runs inside DllMain, under the loader lock: a modal box
+// there would block every thread that loads a DLL until the user answers it.
+// A new thread only starts running once DllMain has returned, so the box
+// shows after attach instead.
+static void alert_later(const char *message)
+{
+#if OS_WIN
+    HANDLE thread = CreateThread(nullptr, 0, [](LPVOID text) -> DWORD {
+        dialog::alert(static_cast<const char *>(text), "Pengu Loader");
+        return 0;
+    }, (LPVOID)message, 0, nullptr);
+
+    if (thread != NULL)
+        CloseHandle(thread);
+#else
+    dialog::alert(message, "Pengu Loader");
+#endif
+}
+
 bool check_libcef_version(bool is_browser)
 {
     void *libcef = dylib::find_lib(LIBCEF_MODULE_NAME);
@@ -36,7 +55,7 @@ bool check_libcef_version(bool is_browser)
         if (get_version == nullptr || get_version(0) != CEF_VERSION_MAJOR)
         {
             if (is_browser)
-                dialog::alert("Pengu does not support your Client version.", "Pengu Loader");
+                alert_later("Pengu does not support your Client version.");
             return false;
         }
 
@@ -51,7 +70,7 @@ bool check_libcef_version(bool is_browser)
     else
     {
         if (is_browser)
-            dialog::alert("Failed to load Chromium Embedded Framework.", "Pengu Loader");
+            alert_later("Failed to load Chromium Embedded Framework.");
         return false;
     }
 }

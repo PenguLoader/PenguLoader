@@ -18,6 +18,8 @@ add_executable(pengu-tests
     range_test.cc
     path_test.cc
     config_test.cc
+    userinfo_test.cc
+    file_atomic_test.cc
 )
 
 target_include_directories(pengu-tests PRIVATE

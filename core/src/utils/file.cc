@@ -72,11 +72,18 @@ bool file::read_file(const path &path, void **buffer, size_t *length)
         long size = ftell(fp);
         fseek(fp, 0, SEEK_SET);
 
-        *buffer = malloc(size + 1);
-        if (length) *length = size;
+        // A failed size or short read is a failed read, not a shorter file.
+        void *data = size >= 0 ? malloc(size + 1) : nullptr;
+        if (data == nullptr || fread(data, 1, size, fp) != (size_t)size)
+        {
+            free(data);
+            fclose(fp);
+            return false;
+        }
 
-        fread(*buffer, 1, size, fp);
-        reinterpret_cast<uint8_t *>(*buffer)[size] = '\0';
+        reinterpret_cast<uint8_t *>(data)[size] = '\0';
+        *buffer = data;
+        if (length) *length = size;
 
         fclose(fp);
         return true;

@@ -96,10 +96,15 @@ void browser::setup_window(cef_browser_t *browser)
         // Ensure transparency effect.
         //   hide Chrome_RenderWidgetHostHWND
         //ShowWindow(widgetHost, SW_HIDE);
-        //   hide CefBrowserWindow
-        ShowWindow(browserWin, SW_HIDE);
-        //   bring Chrome_WidgetWin_0 to top-level children
-        SetParent(widgetWin, rclient);
+        // Only with the widget in hand: hiding CefBrowserWindow without moving
+        // the widget out of it first would hide the whole page.
+        if (widgetWin != NULL)
+        {
+            //   hide CefBrowserWindow
+            ShowWindow(browserWin, SW_HIDE);
+            //   bring Chrome_WidgetWin_0 to top-level children
+            SetParent(widgetWin, rclient);
+        }
     }
 #elif OS_MAC
     browser::window = host->get_window_handle(host);

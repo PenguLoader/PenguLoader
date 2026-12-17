@@ -21,6 +21,9 @@ const COMMIT_DEBOUNCE_MS = 100;
 
 let data_ = new Map<string, unknown>();
 let pendingTimer: number | undefined;
+// False after a failed load: the store then lives in memory only, because a
+// commit would replace the unread file with this session's few keys.
+let loaded_ = false;
 
 /**
  * Read the on-disk store. Called from the loader bootstrap before plugins —
@@ -31,8 +34,10 @@ export async function initDataStore() {
     const json = await native.LoadDataStore();
     const object = JSON.parse(json);
     data_ = new Map(Object.entries(object));
+    loaded_ = true;
   } catch (err) {
-    console.warn('Pengu failed to load DataStore, starting empty.', err);
+    console.error('Pengu could not load DataStore. Changes this session stay in memory '
+      + 'and are not saved, so the file on disk is left untouched.', err);
   }
 }
 
@@ -41,6 +46,7 @@ function commitNow() {
     window.clearTimeout(pendingTimer);
     pendingTimer = undefined;
   }
+  if (!loaded_) return;
   const object = Object.fromEntries(data_);
   native.SaveDataStore(JSON.stringify(object));
 }
@@ -84,6 +90,7 @@ window.DataStore = {
     // Force any pending debounced commit immediately, then wait for the
     // native writer to drain (no pending blob + no in-flight write).
     commitNow();
+    if (!loaded_) throw new Error('DataStore was not loaded; changes are not saved.');
     await native.FlushDataStore();
   },
 };

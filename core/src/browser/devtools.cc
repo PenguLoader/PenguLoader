@@ -1,4 +1,5 @@
 #include "browser.h"
+#include "../utils/userinfo.h"
 #include <unordered_map>
 #include "include/capi/cef_client_capi.h"
 #include "include/capi/cef_urlrequest_capi.h"
@@ -63,12 +64,15 @@ struct DevToolsLifeSpan : CefRefCount<cef_life_span_handler_t>
 
         setup_devtools_window(window);
         host->base.release(&host->base);
+        // CEF hands a callback its own reference to each object argument.
+        browser->base.release(&browser->base);
     };
 
     void _on_before_close(cef_browser_t* browser)
     {
         // Remove devtools handle.
         devtools_map_.erase(parent_id_);
+        browser->base.release(&browser->base);
     };
 };
 
@@ -85,10 +89,14 @@ struct DevToolsKeyboardHandler : CefRefCount<cef_keyboard_handler_t>
         cef_event_handle_t os_event,
         int* is_keyboard_shortcut)
     {
+        bool handled = false;
+        // Key-down only: the key-up (and char event) would zoom a second step.
+        bool down = event->type == KEYEVENT_RAWKEYDOWN || event->type == KEYEVENT_KEYDOWN;
+
 #if OS_MAC
-        if (event->modifiers & EVENTFLAG_COMMAND_DOWN)
+        if (down && (event->modifiers & EVENTFLAG_COMMAND_DOWN))
 #else
-        if (event->modifiers & EVENTFLAG_CONTROL_DOWN)
+        if (down && (event->modifiers & EVENTFLAG_CONTROL_DOWN))
 #endif
         {
             cef_browser_host_t *host = nullptr;
@@ -117,32 +125,35 @@ struct DevToolsKeyboardHandler : CefRefCount<cef_keyboard_handler_t>
                 auto frame = browser->get_main_frame(browser);
                 frame->copy(frame);
                 frame->base.release(&frame->base);
-                return true;
+                handled = true;
             }
             else if (event->windows_key_code == 'V' && event->focus_on_editable_field)
             {
                 auto frame = browser->get_main_frame(browser);
                 frame->paste(frame);
                 frame->base.release(&frame->base);
-                return true;
+                handled = true;
             }
             else if (event->windows_key_code == 'X' && event->focus_on_editable_field)
             {
                 auto frame = browser->get_main_frame(browser);
                 frame->cut(frame);
                 frame->base.release(&frame->base);
-                return true;
+                handled = true;
             }
 #endif
 
             if (host != nullptr)
             {
                 host->base.release(&host->base);
-                return true;
+                handled = true;
             }
         }
 
-        return false;
+        // Our own handler, nothing to forward to: CEF's reference to the
+        // browser ends here.
+        browser->base.release(&browser->base);
+        return handled;
     };
 };
 
@@ -206,16 +217,17 @@ void browser::open_devtools(cef_browser_t *browser)
         wrect->x += 100;
         wrect->y += 100;
 
-        char caption[512];
-        strcpy(caption, "League Client DevTools - ");
+        // Built in a std::string: the URL has no length limit. Stripped of
+        // `riot:<password>@`, which a window title must not show.
+        std::string caption = "League Client DevTools - ";
         auto frame = browser->get_focused_frame(browser);
         CefScopedStr url{ frame->get_url(frame) };
 
         if (!url.empty())
-            strcat(caption, url.to_utf8().c_str());
+            caption += userinfo::strip(url.to_utf8());
         else
-            strcat(caption, "about:blank");
-        wi.window_name = CefStr(caption, strlen(caption)).forward();
+            caption += "about:blank";
+        wi.window_name = CefStr(caption).forward();
 
         cef_browser_settings_t settings{};
         host->show_dev_tools(host, &wi, new DevToolsClient(browser_id), &settings, nullptr);
