@@ -25,13 +25,15 @@ export function CommandBar() {
   return (
     <Show when={!hidden()}>
       <div class="pengu-cmdbar-overlay">
-        <div class="pengu-cmdbar-backdrop" onClick={backdropClick} />
+        <lol-uikit-full-page-backdrop class="pengu-cmdbar-backdrop" onClick={backdropClick} />
         <div class="pengu-cmdbar-container">
           <Animator>
-            <div class="pengu-cmdbar-panel">
-              <SearchBar />
-              <SearchResults />
-            </div>
+            <lol-uikit-dialog-frame attr:frame="bordered" class="pengu-cmdbar-panel">
+              <div class="pengu-cmdbar-body">
+                <SearchBar />
+                <SearchResults />
+              </div>
+            </lol-uikit-dialog-frame>
           </Animator>
         </div>
       </div>

@@ -10,6 +10,7 @@
   z-index: 30;
   background-color: $surface-alt;
   color: $fg;
+  border-top: 1px solid $border-strong;
   box-shadow: $shadow-bottom;
   display: flex;
   align-items: center;
@@ -27,7 +28,8 @@
   }
 
   &-tag {
-    font-weight: 600;
+    @include heading;
+    color: $accent;
   }
 
   &-hint {
@@ -46,17 +48,16 @@
 
   &-link {
     font: inherit;
-    font-weight: 500;
     background: none;
     border: none;
-    color: inherit;
+    color: $accent-text;
     text-decoration: underline;
     text-underline-offset: 2px;
     cursor: pointer;
     padding: 0;
 
     &:hover {
-      opacity: 0.8;
+      color: $fg;
     }
   }
 

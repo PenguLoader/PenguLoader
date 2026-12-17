@@ -37,8 +37,17 @@ const [drawerState, setDrawerState] = createStore<{ open: boolean; activeId: str
   tick: 0, // bump to force <For> recompute when entries map mutates
 });
 
+// Filled in by lib/riot-settings once it has hooked the client's own settings
+// window; until then (or if that fails) Pengu's own window is used.
+export const riot: {
+  open?: (id: string) => boolean;
+  close?: () => void;
+  changed?: () => void;
+} = {};
+
 function bumpTick() {
   setDrawerState('tick', t => t + 1);
+  riot.changed?.();
 }
 
 // =============================================================================
@@ -262,6 +271,11 @@ export function unregister(id: string) {
 }
 
 export function open(id?: string) {
+  const target = id !== undefined && entries.has(id)
+    ? id
+    : drawerState.activeId ?? entries.keys().next().value;
+  if (target !== undefined && riot.open?.(target)) return;
+
   if (id !== undefined && entries.has(id)) {
     setDrawerState({ open: true, activeId: id });
   } else if (drawerState.activeId === null && entries.size > 0) {
@@ -272,6 +286,7 @@ export function open(id?: string) {
 }
 
 export function close() {
+  riot.close?.();
   setDrawerState('open', false);
 }
 

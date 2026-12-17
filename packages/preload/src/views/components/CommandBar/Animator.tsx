@@ -2,15 +2,8 @@ import { children, createEffect, createSignal, on, onCleanup } from 'solid-js';
 import { useRoot, VisualState } from './root';
 
 const appearanceAnimationKeyframes = [
-  { opacity: '0', transform: 'scale(.95)', },
-  { opacity: '1', transform: 'scale(1.05)' },
-  { opacity: '1', transform: 'scale(1)' },
-];
-
-const bumpAnimationKeyframes = [
-  { transform: 'scale(1)', },
-  { transform: 'scale(.96)', },
-  { transform: 'scale(1)', },
+  { opacity: '0' },
+  { opacity: '1' },
 ];
 
 export function Animator(props) {
@@ -76,18 +69,6 @@ export function Animator(props) {
       ro.observe(innerRef);
       onCleanup(() => ro.unobserve(innerRef));
     }
-  });
-
-  const [firstRender, setFirstRender] = createSignal(true);
-  createEffect(() => {
-    if (firstRender()) {
-      setFirstRender(false);
-      return;
-    }
-    outerRef.animate(bumpAnimationKeyframes, {
-      duration: enterMs,
-      easing: 'ease-out',
-    });
   });
 
   return (

@@ -1,6 +1,8 @@
 #pengu-root {
   font-size: .875rem;
   font-family: var(--font-body);
+  /* dark native controls: select popups, number spinners, checkboxes */
+  color-scheme: dark;
 }
 
 /* div[id^=index_loading_div] {

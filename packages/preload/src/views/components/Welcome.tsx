@@ -8,8 +8,7 @@ export function Welcome() {
   const [visible, show] = createSignal(welcome);
 
   const dontShowCheck = (e: Event & { currentTarget: HTMLInputElement }) => {
-    const value = !e.currentTarget.value;
-    window.DataStore?.set('pengu-welcome', value);
+    window.DataStore?.set('pengu-welcome', !e.currentTarget.checked);
   };
 
   const hide = () => {
@@ -25,51 +24,32 @@ export function Welcome() {
   //   });
   // }
 
+  // Built from the client's own dialog, checkbox and button elements.
   return (
     <Show when={visible()}>
       <div class="pengu-welcome">
-        <div class="pengu-welcome-backdrop"></div>
-        <div class="pengu-welcome-overlay">
-          <div class="pengu-welcome-center">
-            <div class="pengu-welcome-modal">
-              <div class="pengu-welcome-body">
-                <div class="pengu-welcome-row">
-                  <div class="pengu-welcome-logo-wrap">
-                    <img src="/lol-game-data/assets/v1/profile-icons/4216.jpg" class="pengu-welcome-logo" alt="" />
-                  </div>
-                  <div class="pengu-welcome-text">
-                    <h3 class="pengu-welcome-title">Pengu Loader</h3>
-                    <div class="pengu-welcome-desc">
-                      <div class="pengu-welcome-msg">{_t('welcome_msg')}</div>
-                      <div class="pengu-welcome-badges">
-                        <a href="https://chat.pengu.lol/" target="_blank" rel="noreferrer" class="pengu-welcome-badge">
-                          <img src="https://img.shields.io/discord/1069483280438673418?style=flat-square&logo=discord&logoColor=white&label=discord&color=5c5fff" alt="" />
-                        </a>
-                        <a href="https://pengu.lol/" target="_blank" rel="noreferrer" class="pengu-welcome-badge">
-                          <img src="https://img.shields.io/badge/-pengu.lol-607080.svg?&style=flat-square&logo=gitbook&logoColor=white" alt="" />
-                        </a>
-                        <a href="https://github.com/PenguLoader/PenguLoader/" target="_blank" rel="noreferrer" class="pengu-welcome-badge">
-                          <img src="https://img.shields.io/github/stars/PenguLoader/PenguLoader?style=flat-square&logo=github" alt="" />
-                        </a>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div class="pengu-welcome-footer">
-                <div class="pengu-welcome-checkbox-wrap">
-                  <input type="checkbox" id="TxrO6Gew" onChange={dontShowCheck} class="pengu-welcome-checkbox" />
-                  <label for="TxrO6Gew" class="pengu-welcome-checkbox-label">{_t('dont_show_again')}</label>
-                </div>
-                <button
-                  onClick={hide}
-                  type="button"
-                  class="pengu-welcome-ok"
-                >Okay</button>
-              </div>
+        <lol-uikit-full-page-backdrop class="pengu-welcome-backdrop" />
+        <lol-uikit-dialog-frame attr:frame="bordered" attr:orientation="bottom" class="pengu-welcome-modal">
+          <div class="pengu-welcome-body">
+            <img src="/lol-game-data/assets/v1/profile-icons/4216.jpg" class="pengu-welcome-logo" alt="" />
+            <h3 class="pengu-welcome-title">Pengu Loader</h3>
+            <div class="pengu-welcome-msg">{_t('welcome_msg')}</div>
+            <div class="pengu-welcome-links">
+              <a href="https://chat.pengu.lol/" target="_blank" rel="noreferrer">Discord</a>
+              <a href="https://pengu.lol/" target="_blank" rel="noreferrer">pengu.lol</a>
+              <a href="https://github.com/PenguLoader/PenguLoader/" target="_blank" rel="noreferrer">GitHub</a>
             </div>
+            <lol-uikit-flat-checkbox class="pengu-welcome-checkbox">
+              <input slot="input" type="checkbox" onChange={dontShowCheck} />
+              <label slot="label">{_t('dont_show_again')}</label>
+            </lol-uikit-flat-checkbox>
           </div>
-        </div>
+          <div class="pengu-welcome-footer">
+            <lol-uikit-flat-button-group attr:type="window-popup" class="pengu-welcome-ok-container">
+              <lol-uikit-flat-button class="pengu-welcome-ok" onClick={hide}>Okay</lol-uikit-flat-button>
+            </lol-uikit-flat-button-group>
+          </div>
+        </lol-uikit-dialog-frame>
       </div>
     </Show>
   )

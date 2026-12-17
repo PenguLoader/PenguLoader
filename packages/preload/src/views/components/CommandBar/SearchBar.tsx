@@ -19,24 +19,15 @@ export function SearchBar() {
   };
 
   return (
-    <div class="pengu-cmdbar-search">
-      <svg
-        class="pengu-cmdbar-search-icon"
-        xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24"
-        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
-      >
-        <circle cx="11" cy="11" r="8"></circle>
-        <line x1="21" x2="16.65" y1="21" y2="16.65"></line>
-      </svg>
+    <lol-uikit-flat-input class="pengu-cmdbar-search">
       <input
         ref={input!}
-        type="text" value={search()}
+        type="search" value={search()}
         onKeyDown={onKeyDown}
         onInput={e => setSearch(e.target.value)}
         onBlur={() => setTimeout(() => input.focus(), 50)}
-        class="pengu-cmdbar-search-input"
         placeholder={_t('cmdbar_type_hint')} autocomplete="off" autocorrect="off" spellcheck={false}
       />
-    </div>
+    </lol-uikit-flat-input>
   )
 }

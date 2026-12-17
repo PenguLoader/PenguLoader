@@ -96,7 +96,7 @@ export function SearchResults() {
   });
 
   return (
-    <div ref={containerRef!} class="pengu-cmdbar-results">
+    <lol-uikit-scrollable ref={containerRef!} attr:overflow-masks="enabled" class="pengu-cmdbar-results">
       <For each={filteredItems()}>
         {(item, index) => (
           <div class="pengu-cmdbar-group">
@@ -111,6 +111,6 @@ export function SearchResults() {
           </div>
         )}
       </For>
-    </div>
+    </lol-uikit-scrollable>
   )
 }
