@@ -16,8 +16,10 @@ on:
       - release/*
   workflow_dispatch:
     inputs:
+      # Code signing (Authenticode, through SignPath) is off unless this is
+      # ticked. A push never signs.
       release-signing:
-        description: Use release code signing
+        description: Code-sign with SignPath (release-signing policy)
         type: boolean
         default: false
 
@@ -103,7 +105,15 @@ jobs:
           ./build/sign-core.ps1 -Core payload/
 
       # ─── Authenticode ───────────────────────────────────────────────────
+      # Off by default; see the release-signing input. Without it the payload
+      # goes on as it is, with the Pengu signature only.
+      - name: Use the payload without code signing
+        if: ${{ !inputs.release-signing }}
+        shell: pwsh
+        run: Copy-Item payload signed -Recurse
+
       - name: Upload payload for signing
+        if: ${{ inputs.release-signing }}
         uses: actions/upload-artifact@v7
         id: unsigned-payload
         with:
@@ -112,12 +122,13 @@ jobs:
           if-no-files-found: error
 
       - name: Sign binaries
+        if: ${{ inputs.release-signing }}
         uses: signpath/github-action-submit-signing-request@v1
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ secrets.SIGNPATH_ORG_ID }}
           project-slug: PenguLoader
-          signing-policy-slug: ${{ inputs.release-signing && 'release-signing' || 'test-signing' }}
+          signing-policy-slug: release-signing
           artifact-configuration-slug: zipped-app
           github-artifact-id: ${{ steps.unsigned-payload.outputs.artifact-id }}
           wait-for-completion: true
@@ -158,6 +169,7 @@ jobs:
           & $iscc "/DPayloadDir=$(Resolve-Path signed)" "/DOutputDirectory=$(Resolve-Path installer)" build\setup.iss
 
       - name: Upload installer for signing
+        if: ${{ inputs.release-signing }}
         uses: actions/upload-artifact@v7
         id: unsigned-installer
         with:
@@ -166,12 +178,13 @@ jobs:
           if-no-files-found: error
 
       - name: Sign installer
+        if: ${{ inputs.release-signing }}
         uses: signpath/github-action-submit-signing-request@v1
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ secrets.SIGNPATH_ORG_ID }}
           project-slug: PenguLoader
-          signing-policy-slug: ${{ inputs.release-signing && 'release-signing' || 'test-signing' }}
+          signing-policy-slug: release-signing
           artifact-configuration-slug: zipped-installer
           github-artifact-id: ${{ steps.unsigned-installer.outputs.artifact-id }}
           wait-for-completion: true
