@@ -47,9 +47,7 @@ target_compile_options(boot PRIVATE
 )
 
 # bcrypt  — ECDSA P-256 verification of core's embedded signature
-# wintrust — Authenticode chain check
-# crypt32  — certificate handling behind WinVerifyTrust
-target_link_libraries(boot PRIVATE bcrypt wintrust crypt32)
+target_link_libraries(boot PRIVATE bcrypt)
 
 target_link_options(boot PRIVATE
     /SUBSYSTEM:WINDOWS

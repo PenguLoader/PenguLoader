@@ -3,7 +3,7 @@
   Generate the ECDSA P-256 keypair that signs release cores.
 
 .DESCRIPTION
-  The public half is compiled into boot.dll (boot/trust_key.h) and is the
+  The public half is compiled into boot.dll (core/boot/trust_key.h) and is the
   boot's trust anchor — the thing that decides which core.dll may be loaded.
   The private half signs core.dll's `.pengu` section via build/sign-core.ps1.
 
@@ -28,7 +28,7 @@
 
 .EXAMPLE
   ./build/new-trust-key.ps1
-  # paste the C array into boot/trust_key.h, store the private key as a secret
+  # paste the C array into core/boot/trust_key.h, store the private key as a secret
 #>
 param(
   [string] $Out,
@@ -53,7 +53,7 @@ $lines = for ($i = 0; $i -lt $point.Length; $i += 12) {
 }
 
 Write-Host ''
-Write-Host "=== public key — replace $slot in boot/trust_key.h ===" -ForegroundColor Cyan
+Write-Host "=== public key — replace $slot in core/boot/trust_key.h ===" -ForegroundColor Cyan
 Write-Host ''
 $lines | ForEach-Object { Write-Host $_ }
 Write-Host ''

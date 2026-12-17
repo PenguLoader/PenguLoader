@@ -16,7 +16,7 @@ namespace Pengu.Windows.State;
 ///
 /// <para>It is deliberately not a trust boundary. A user can name any
 /// directory here; the boot decides whether to load what it finds by checking
-/// the signature embedded in that core.dll and its Authenticode. Naming
+/// the signature embedded in that core.dll. Naming
 /// something is not authorising it.</para>
 /// </summary>
 internal static class ActivePointer

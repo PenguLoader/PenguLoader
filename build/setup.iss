@@ -136,7 +136,12 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent runascurrentuser
+; No runascurrentuser: that starts the app as the account that approved the
+; elevation prompt. On a standard account that is an administrator's, and the
+; app's first run would move the v1.1.6 plugins, config and datastore into that
+; administrator's profile. A postinstall entry runs as the user who started
+; Setup by default, which is whose data it is.
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; The boot itself is removed in code (ordered against the registry); this
@@ -183,6 +188,39 @@ begin
   RemoveDir(Dir);
 end;
 
+{ Does Debugger name exactly this file? Case-insensitive, quoted or not, and
+  whatever follows it; the character after the match has to end the path, so a
+  longer name that only starts the same way is not counted. }
+function DebuggerNamesFile(const Debugger, FilePath: String): Boolean;
+var
+  At: Integer;
+begin
+  At := Pos(LowerCase(FilePath), LowerCase(Debugger));
+  Result := (At > 0) and (Pos(Copy(Debugger + '"', At + Length(FilePath), 1), '", ') > 0);
+end;
+
+{ Clear the v1.1.6 IFEO value. That release pointed Debugger straight at the
+  install folder's own core, as rundll32 "...\core.dll", #6000 with a trailing
+  space, and an upgrade keeps both the value and the folder.
+
+  On uninstall the core is deleted, so a value left behind redirects
+  LeagueClientUx into a missing file and the client stops launching. On
+  install the 1.2 core still answers #6000, but that path loads it without the
+  boot's signature check from a folder v1.1.6 made writable by everyone, so it
+  goes too; activating in the hub wires IFEO to the boot instead.
+
+  Only the Debugger value is deleted, and only when it names this install's
+  core. Anything else under the key, or a value naming another file, is left
+  alone. }
+procedure RemoveLegacyCoreHook();
+var
+  Debugger: String;
+begin
+  if RegQueryStringValue(HKLM64, IfeoKey, 'Debugger', Debugger) then
+    if DebuggerNamesFile(Debugger, ExpandConstant('{app}\core.dll')) then
+      RegDeleteValue(HKLM64, IfeoKey, 'Debugger');
+end;
+
 { Remove the machine-wide boot, registry value first and DLL second.
 
   The order is the whole point. Deleting the boot while IFEO still names it
@@ -210,11 +248,17 @@ end;
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
   if CurStep = ssPostInstall then
+  begin
     RemoveLegacyBoot();
+    RemoveLegacyCoreHook();
+  end;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 begin
   if CurUninstallStep = usUninstall then
+  begin
     RemoveBoot();
+    RemoveLegacyCoreHook();
+  end;
 end;
