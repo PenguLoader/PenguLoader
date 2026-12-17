@@ -195,14 +195,14 @@ namespace V8AsyncPool
 //      off-thread work on the pool.
 //   3. Inside `runner` (worker thread), do the I/O / CPU work, then call
 //      `resolve(...)` or `reject(...)`. Both post `this` back to TID_RENDERER.
-//   4. On TID_RENDERER, `_execute` enters the context, settles the Promise,
-//      and drops its own reference.
+//   4. On TID_RENDERER, `_execute` checks the context is still valid, enters
+//      it, settles the Promise, and releases the promise and context refs.
 //
 // Refcounting:
-//   - Constructor: ref = 1.
-//   - `execute()` adds one for the worker closure, then releases the
-//     constructor's ref. Worker holds it during the runner; releases on exit.
-//   - `resolve/reject()` -> cef_post_task addrefs; CEF releases after running.
+//   - Constructor: ref = 1, the one `cef_post_task` takes over on settle.
+//   - `execute()` adds one for the worker closure, released when it exits.
+//   - CEF releases the posted ref after `_execute` runs (or at once if the
+//     post fails, leaking the V8 refs rather than releasing them off-thread).
 //   - Net: the task self-destructs once both the worker closure exits and the
 //     renderer-side _execute has run.
 // =============================================================================
@@ -215,6 +215,7 @@ private:
     std::function<V8Value *()> resolver_;
     std::string rejection_;
     bool has_rejection_ = false;
+    bool settled_ = false;  // posted to the renderer; set and read on the settling thread
 
     static void CALLBACK _execute(cef_task_t *self)
     {
@@ -249,25 +250,42 @@ private:
 
     void run_on_renderer()
     {
-        context_->enter(context_);
+        // The page may have navigated away since; its promise went with it.
+        if (context_->is_valid(context_))
+        {
+            context_->enter(context_);
 
-        if (has_rejection_)
-        {
-            CefStr msg(rejection_.c_str(), rejection_.size());
-            promise_->reject_promise(promise_, &msg);
-        }
-        else if (resolver_)
-        {
-            V8Value *val = resolver_();
-            promise_->resolve_promise(promise_, val ? val->ptr() : nullptr);
-        }
-        else
-        {
-            promise_->resolve_promise(promise_, nullptr);
+            if (has_rejection_)
+            {
+                CefStr msg(rejection_.c_str(), rejection_.size());
+                promise_->reject_promise(promise_, &msg);
+            }
+            else if (resolver_)
+            {
+                V8Value *val = resolver_();
+                promise_->resolve_promise(promise_, val ? val->ptr() : nullptr);
+            }
+            else
+            {
+                promise_->resolve_promise(promise_, nullptr);
+            }
+
+            context_->exit(context_);
         }
 
+        // V8 references are released here, on the renderer thread, and
+        // nowhere else. If posting back failed they are leaked instead.
         promise_->base.release(&promise_->base);
-        context_->exit(context_);
+        context_->base.release(&context_->base);
+    }
+
+    /// Hand `this` to the renderer thread. Once only: the constructor's
+    /// single reference is what `cef_post_task` takes over.
+    void post()
+    {
+        if (settled_) return;
+        settled_ = true;
+        cef_post_task(TID_RENDERER, this);
     }
 
 public:
@@ -288,51 +306,64 @@ public:
         context_->exit(context_);
     }
 
-    ~V8PromiseTask()
-    {
-        context_->base.release(&context_->base);
-    }
+    // No destructor work: it may run on a worker thread (see execute), where
+    // V8 references must not be released. run_on_renderer releases them.
 
     /// JS Promise to hand back to the renderer.
     inline V8Value *promise() { return reinterpret_cast<V8Value *>(promise_); }
 
     /// Submit `runner` to the worker pool. `runner` must call `resolve(...)`
-    /// or `reject(...)` exactly once before returning.
+    /// or `reject(...)` before returning; if it throws or returns without
+    /// settling, the promise is rejected instead.
     ///
-    /// Refcount model: the constructor's ref=1 transfers through this call
-    /// → worker closure (captured pointer) → `cef_post_task` (takes
-    /// ownership per CEF capi convention) → `_execute` on TID_RENDERER →
-    /// CEF releases after dispatch. No explicit add_ref/release here — the
-    /// transfer chain keeps the ref ≥1 until `_execute` runs, then frees.
+    /// Refcount model: the constructor's ref=1 is the one `cef_post_task`
+    /// takes over (per CEF capi convention) and CEF releases after `_execute`
+    /// runs on TID_RENDERER. The worker closure holds a second ref of its own
+    /// so it can check `settled_` after the runner has posted.
     void execute(std::function<void()> &&runner)
     {
-        V8AsyncPool::submit(std::move(runner));
+        base.add_ref(&base);
+        V8AsyncPool::submit([this, runner = std::move(runner)] {
+            try
+            {
+                runner();
+            }
+            catch (...) {}  // a C++ exception must not terminate the renderer
+
+            if (!settled_)
+                reject("native call failed");
+
+            base.release(&base);
+        });
     }
 
     /// Resolve with `undefined`.
     void resolve()
     {
+        if (settled_) return;
         resolver_ = nullptr;
         has_rejection_ = false;
-        cef_post_task(TID_RENDERER, this);
+        post();
     }
 
     /// Resolve with whatever `fn` returns. `fn` runs on the renderer thread
     /// inside the captured V8 context — safe to allocate V8 values there.
     void resolve(std::function<V8Value *()> &&fn)
     {
+        if (settled_) return;
         resolver_ = std::move(fn);
         has_rejection_ = false;
-        cef_post_task(TID_RENDERER, this);
+        post();
     }
 
     /// Reject with an error message.
     void reject(const std::string &msg)
     {
+        if (settled_) return;
         resolver_ = nullptr;
         rejection_ = msg;
         has_rejection_ = true;
-        cef_post_task(TID_RENDERER, this);
+        post();
     }
 };
 

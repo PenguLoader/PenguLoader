@@ -35,8 +35,14 @@ static BOOL WINAPI Hooked_CreateProcessW(LPCWSTR lpApplicationName, LPWSTR lpCom
     BOOL bInheritHandles, DWORD dwCreationFlags, LPVOID lpEnvironment, LPCWSTR lpCurrentDirectory,
     LPSTARTUPINFOW lpStartupInfo, LPPROCESS_INFORMATION lpProcessInformation)
 {
-    bool is_renderer = wcsfindi(lpCommandLine, L"LeagueClientUxRender.exe")
+    // lpCommandLine may be null (the application name is then the whole
+    // command line, so it carries no --type=renderer).
+    bool is_renderer = lpCommandLine != nullptr
+        && wcsfindi(lpCommandLine, L"LeagueClientUxRender.exe")
         && wcsfindi(lpCommandLine, L"--type=renderer");
+
+    // A caller that asked for a suspended process itself gets it back suspended.
+    bool resume = !(dwCreationFlags & CREATE_SUSPENDED);
 
     if (is_renderer)
         dwCreationFlags |= CREATE_SUSPENDED;
@@ -47,7 +53,8 @@ static BOOL WINAPI Hooked_CreateProcessW(LPCWSTR lpApplicationName, LPWSTR lpCom
     if (success && is_renderer)
     {
         InjectThisDll(lpProcessInformation->hProcess);
-        ResumeThread(lpProcessInformation->hThread);
+        if (resume)
+            ResumeThread(lpProcessInformation->hThread);
     }
 
     return success;

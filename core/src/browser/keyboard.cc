@@ -29,15 +29,18 @@ static int CEF_CALLBACK Hooked_OnPreKeyEvent(
     if (event->focus_on_editable_field)
         goto _next;
 
+    // Key-down only: acting on the key-up too reloads twice and asks the
+    // restart question twice. The key-up goes on to the page.
+    if (event->type != KEYEVENT_RAWKEYDOWN && event->type != KEYEVENT_KEYDOWN)
+        goto _next;
+
     if (code == VK_F12 || (ctrl_shift && code == 'I'))
     {
         browser::open_devtools(browser);
-        return true;
     }
     else if (ctrl_shift && code == 'R')
     {
         browser->reload_ignore_cache(browser);
-        return true;
     }
     else if (ctrl_shift && code == VK_RETURN)
     {
@@ -46,9 +49,18 @@ static int CEF_CALLBACK Hooked_OnPreKeyEvent(
             auto frame = browser->get_main_frame(browser);
             frame->execute_java_script(frame,
                 &u"fetch('/riotclient/kill-and-restart-ux', { method: 'POST' })"_s, nullptr, 1);
+            frame->base.release(&frame->base);
         }
-        return true;
     }
+    else
+    {
+        goto _next;
+    }
+
+    // Handled here, not forwarded: the browser reference CEF handed to this
+    // callback would have been released by the original handler.
+    browser->base.release(&browser->base);
+    return true;
 
 _next:
     return OnPreKeyEvent(self, browser, event, os_event, is_keyboard_shortcut);

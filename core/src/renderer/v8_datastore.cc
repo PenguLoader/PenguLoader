@@ -1,5 +1,6 @@
 #include "pengu.h"
 #include "v8_wrapper.h"
+#include "../utils/file_atomic.h"
 
 #include <condition_variable>
 #include <mutex>
@@ -37,6 +38,7 @@ namespace ds_writer
     static std::string               pending;     // latest blob waiting to be written
     static bool                      has_pending = false;
     static bool                      writing = false; // a write is in flight on this thread
+    static bool                      written = true;  // the last write reached disk
     static bool                      started = false;
 
     static void worker_loop()
@@ -54,15 +56,21 @@ namespace ds_writer
 
             // XOR + write outside the lock so disk I/O doesn't block enqueue
             // of newer blobs (which will overwrite `pending` for next loop).
-            transform_data(snapshot.data(), snapshot.size());
-            file::write_file(
-                config::datastore_path(),
-                const_cast<char *>(snapshot.data()),
-                snapshot.size());
+            // Temp file + rename, so a client killed mid-write keeps the old
+            // store instead of a truncated one.
+            bool ok = false;
+            try
+            {
+                transform_data(snapshot.data(), snapshot.size());
+                ok = file::write_file_atomic(
+                    config::datastore_path(), snapshot.data(), snapshot.size());
+            }
+            catch (...) {} // e.g. bad_alloc / filesystem_error: a failed write, not a dead writer
 
             {
                 std::lock_guard<std::mutex> lock(mu);
                 writing = false;
+                written = ok;
             }
             cv.notify_all(); // wake any flush() waiters
         }
@@ -88,10 +96,12 @@ namespace ds_writer
     }
 
     /// Block until the writer has no pending blob and no in-flight write.
-    void wait_idle()
+    /// @returns whether the last write reached disk.
+    bool wait_idle()
     {
         std::unique_lock<std::mutex> lock(mu);
         cv.wait(lock, [] { return !has_pending && !writing; });
+        return written;
     }
 }
 
@@ -105,20 +115,25 @@ static V8Value *v8_load_datastore(V8Value *const args[], int argc)
     auto *promise = task->promise();
 
     task->execute([task] {
+        auto path = config::datastore_path();
+        void *buffer = nullptr; size_t length = 0;
+
+        // No file is an empty store. A file that is there but cannot be read
+        // is an error: answering `{}` would let the next save overwrite it.
+        if (file::is_file(path) && !file::read_file(path, &buffer, &length))
+        {
+            task->reject("the datastore is not read");
+            return;
+        }
+
         // Heap-allocate the string struct so the renderer-side resolver can
         // own it across the thread hop without lifetime games.
         auto *json = new cef_string_t{};
-        auto path = config::datastore_path();
-
-        if (file::is_file(path))
+        if (buffer != nullptr)
         {
-            void *buffer; size_t length;
-            if (file::read_file(path, &buffer, &length))
-            {
-                transform_data(buffer, length);
-                cef_string_from_utf8((char *)buffer, length, json);
-                free(buffer);
-            }
+            transform_data(buffer, length);
+            cef_string_from_utf8((char *)buffer, length, json);
+            free(buffer);
         }
 
         if (json->length == 0)
@@ -161,8 +176,10 @@ static V8Value *v8_flush_datastore(V8Value *const args[], int argc)
     auto *promise = task->promise();
 
     task->execute([task] {
-        ds_writer::wait_idle();
-        task->resolve();
+        if (ds_writer::wait_idle())
+            task->resolve();
+        else
+            task->reject("the datastore is not written");
     });
 
     return promise;

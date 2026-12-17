@@ -4,6 +4,8 @@
 #include <unordered_map>
 #include "include/capi/cef_app_capi.h"
 #include "include/capi/cef_render_process_handler_capi.h"
+#include "include/internal/cef_logging_internal.h"
+#include "../utils/userinfo.h"
 
 // RENDERER PROCESS ONLY.
 
@@ -276,7 +278,19 @@ static void ExecutePreloadScript(cef_v8context_t *context)
 #endif
 
     if (retval)    retval->base.release(&retval->base);
-    if (exception) exception->base.release(&exception->base);
+    if (exception)
+    {
+        // Say what the preload threw, scrubbed of `riot:<password>@`: an error
+        // can quote the main page's URL. Goes to CEF's log (<LoL>\debug.log
+        // when logging is on).
+        CefScopedStr message{ exception->get_message(exception) };
+        std::string line = "[pengu] the preload threw, line="
+            + std::to_string(exception->get_line_number(exception))
+            + ", message=" + userinfo::strip(message.to_utf8());
+        cef_log("renderer.cc", __LINE__, 2 /* LOG_ERROR */, line.c_str());
+
+        exception->base.release(&exception->base);
+    }
 }
 
 static decltype(cef_render_process_handler_t::on_context_created) OnContextCreated;
