@@ -60,8 +60,8 @@ function ToastItem(props: { entry: ToastEntry }) {
   onMount(() => {
     ref.animate(
       [
-        { opacity: 0, transform: 'translateY(8px)' },
-        { opacity: 1, transform: 'translateY(0)' },
+        { opacity: 0 },
+        { opacity: 1 },
       ],
       { duration: 180, easing: 'ease-out', fill: 'forwards' }
     );

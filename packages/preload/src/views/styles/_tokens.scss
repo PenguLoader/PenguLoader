@@ -5,92 +5,147 @@
 //   @use '../styles/tokens' as *;        // from views/components/X.scss
 //   @use '../../styles/tokens' as *;     // from views/components/X/Y.scss
 //
-// Component-local values that aren't reused elsewhere (e.g. status accents
-// only used by Toaster) live here anyway to centralize the palette — single
-// source of truth wins over file locality. If you find yourself defining a
-// raw hex inside a component SCSS, promote it here instead.
+// The palette follows the League client (dark navy surfaces, gold frames,
+// cream text) so Pengu's own UI reads as part of the client. If you find
+// yourself defining a raw hex inside a component SCSS, promote it here.
+
+// =============================================================================
+// Fonts — the client defines both variables on :root.
+// =============================================================================
+
+$font-display:     var(--font-display, 'Beaufort for LOL', serif);   // titles, buttons
+$font-body:        var(--font-body, 'Spiegel', sans-serif);          // everything else
 
 // =============================================================================
 // Surfaces
 // =============================================================================
 
-$surface:          #ffffff;   // primary panel / card background
-$surface-muted:    #f9fafb;   // subtle off-white (footers, sidebars)
-$surface-hover:    #f3f4f6;   // hover wash
-$surface-alt:      #e5e7eb;   // banner bg, hairline border value
+$surface:          #010a13;   // primary panel / card background
+$surface-muted:    #0a141c;   // footers, sidebars
+$surface-hover:    #1e2328;   // hover wash
+$surface-alt:      #1e2328;   // banner bg, button bg
 
 // =============================================================================
 // Foreground / text
 // =============================================================================
 
-$fg:               #111827;   // primary text
-$fg-soft:          #1f2937;   // body / chrome text
-$fg-meta:          #4b5563;   // labels, secondary
-$fg-muted:         #6b7280;   // tertiary, dismiss buttons
-$fg-faint:         #9ca3af;   // placeholders, disabled icons
-$fg-deep:          #000000;   // emphasis black
+$fg:               #f0e6d2;   // primary text (cream)
+$fg-soft:          #f0e6d2;   // body / chrome text
+$fg-meta:          #a09b8c;   // labels, secondary
+$fg-muted:         #a09b8c;   // tertiary, dismiss buttons
+$fg-faint:         #5b5a56;   // placeholders, disabled icons
+$fg-deep:          #f0e6d2;   // emphasis
 
 // =============================================================================
 // Borders
 // =============================================================================
 
-$border:           #e5e7eb;   // hairline
-$border-strong:    #d1d5db;   // input borders, separators
+$border:           #1e282d;   // hairline between rows
+$border-strong:    #785a28;   // panel frames, inputs (dark gold)
 
 // =============================================================================
-// Accent (Pengu blue) + status colors
+// Accent (gold) + status colors
 // =============================================================================
 
-$accent:           #2563eb;
-$accent-soft:      rgba(37, 99, 235, 0.08);
+$accent:           #c8aa6e;
+$accent-soft:      rgba(200, 170, 110, 0.12);
+$accent-text:      #cdbe91;   // button labels
+$link:             #0596aa;   // the client's link blue
 
-$success:          #16a34a;
-$error:            #dc2626;
-$info:             #2563eb;
-$warning:          #d97706;
-$loading:          #6b7280;
+$success:          #2dbd8a;
+$error:            #e84057;
+$info:             #0ac8b9;
+$warning:          #c89b3c;
+$loading:          #a09b8c;
 
 // =============================================================================
 // Backdrops
 // =============================================================================
 
-$backdrop:         rgba(0, 0, 0, 0.5);
-$backdrop-soft:    rgba(0, 0, 0, 0.4);
+$backdrop:         rgba(0, 0, 0, 0.6);
+$backdrop-soft:    rgba(0, 0, 0, 0.5);
 
 // =============================================================================
-// Shadows (Tailwind-style elevation ladder)
+// Shadows
 // =============================================================================
 
-$shadow-sm: 0 4px 6px -1px rgba(0, 0, 0, 0.1),
-            0 2px 4px -2px rgba(0, 0, 0, 0.1);
-$shadow-md: 0 10px 15px -3px rgba(0, 0, 0, 0.1),
-            0 4px 6px -4px rgba(0, 0, 0, 0.1);
-$shadow-lg: 0 20px 25px -5px rgba(0, 0, 0, 0.1),
-            0 8px 10px -6px rgba(0, 0, 0, 0.1);
-$shadow-xl: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+$shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.5);
+$shadow-md: 0 8px 20px rgba(0, 0, 0, 0.55);
+$shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.6);
+$shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.7);
 
 // Subtle upward bottom-banner shadow.
-$shadow-bottom: 0 -4px 12px rgba(0, 0, 0, 0.08);
+$shadow-bottom: 0 -4px 12px rgba(0, 0, 0, 0.4);
 
 // =============================================================================
-// Radii
+// Radii — the client is square; 2px at most.
 // =============================================================================
 
-$radius-sm:        0.25rem;
-$radius-md:        0.375rem;
-$radius-lg:        0.5rem;
-$radius-xl:        0.75rem;
+$radius-sm:        0;
+$radius-md:        0;
+$radius-lg:        2px;
+$radius-xl:        2px;
 $radius-full:      9999px;
 
 // =============================================================================
 // Component-specific (kept here so a future re-theme touches one file only)
 // =============================================================================
 
-// CommandBar — translucent panel + dark active item.
-$cmdbar-bg:          rgba(255, 255, 255, 0.9);
-$cmdbar-active-bg:   #334155;   // slate-700
-$cmdbar-active-fg:   $surface;
+$cmdbar-bg:          $surface;
+$cmdbar-active-bg:   $surface-hover;
+$cmdbar-active-fg:   $fg;
 
-// Welcome modal — semi-transparent confirm button.
-$btn-soft-bg:        rgba(209, 213, 219, 0.6);
-$btn-soft-bg-hover:  $border-strong;
+// =============================================================================
+// Shared pieces
+// =============================================================================
+
+// Small-caps heading in the display font.
+@mixin heading {
+  font-family: $font-display;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.075em;
+}
+
+// Client-style button: dark fill, gold frame, gold label.
+@mixin button {
+  @include heading;
+  padding: 0.375rem 1rem;
+  font-size: 0.75rem;
+  color: $accent-text;
+  background-color: $surface-alt;
+  border: 1px solid $border-strong;
+  border-radius: 0;
+  outline: none;
+  cursor: pointer;
+  transition: color 0.1s ease-out, border-color 0.1s ease-out;
+
+  &:hover,
+  &:focus-visible {
+    color: $fg;
+    border-color: $accent;
+  }
+}
+
+// Text field / select frame.
+@mixin field {
+  padding: 0.375rem 0.5rem;
+  border: 1px solid $border-strong;
+  border-radius: 0;
+  background-color: $surface;
+  color: $fg;
+  font: inherit;
+  outline: none;
+
+  &:focus {
+    border-color: $accent;
+  }
+}
+
+// Thin gold scrollbar for our own scroll areas.
+@mixin scrollbar {
+  &::-webkit-scrollbar { width: 6px; }
+  &::-webkit-scrollbar-track { background: transparent; }
+  &::-webkit-scrollbar-thumb { background: $border-strong; }
+  &::-webkit-scrollbar-thumb:hover { background: $accent; }
+}

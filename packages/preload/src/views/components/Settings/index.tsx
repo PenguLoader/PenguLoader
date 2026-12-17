@@ -4,6 +4,7 @@ import {
   register, open, close, list,
 } from '../../lib/settings-store';
 import { Form } from './Form';
+import '../../lib/riot-settings';
 import './Settings.scss';
 
 function isEditable(el: Element | null): boolean {
@@ -13,14 +14,15 @@ function isEditable(el: Element | null): boolean {
   return (el as HTMLElement).isContentEditable === true;
 }
 
+// Fallback only: plugin settings normally live in the client's own settings
+// window (lib/riot-settings). This copy of that window, built from the same
+// lol-uikit elements, is used when the client's one could not be hooked.
 export function SettingsDrawer() {
-  let panelRef!: HTMLDivElement;
-
   // Read `tick` so `<For>` re-runs `listEntries()` whenever the registry mutates.
   // The Map isn't reactive on its own; the tick is bumped from register/unregister.
   const entries = createMemo(() => (drawerState.tick, listEntries()));
   const active = createMemo(() =>
-    drawerState.activeId !== null ? getEntry(drawerState.activeId) : undefined,
+    (drawerState.tick, drawerState.activeId !== null ? getEntry(drawerState.activeId) : undefined),
   );
 
   onMount(() => {
@@ -32,83 +34,81 @@ export function SettingsDrawer() {
     });
   });
 
-  // Modal entrance — subtle scale pop. Opacity stays at the SCSS default (1)
-  // so an interrupted animation can never park the panel at opacity:0. Scale
-  // alone is enough to read as "appearing" without the visibility risk.
-  const animateIn = (el: HTMLDivElement) => {
-    el.animate(
-      [{ transform: 'scale(0.96)' }, { transform: 'scale(1)' }],
-      { duration: 160, easing: 'ease-out' },
-    );
-  };
-
   return (
     <Show when={drawerState.open}>
       <div class="pengu-settings-overlay">
-        <div class="pengu-settings-backdrop" onClick={close} />
-        <div
-          class="pengu-settings-panel"
-          ref={(el) => { panelRef = el; animateIn(el); }}
+        <lol-uikit-full-page-backdrop class="pengu-settings-backdrop" onClick={close} />
+        <lol-uikit-dialog-frame
+          attr:frame="bordered"
+          attr:orientation="bottom"
+          class="pengu-settings-container"
         >
-          <aside class="pengu-settings-sidebar">
-            <div class="pengu-settings-sidebar-title">Plugins</div>
-            <Show
-              when={entries().length > 0}
-              fallback={<div class="pengu-settings-sidebar-empty">No plugins have registered settings.</div>}
-            >
-              <For each={entries()}>
-                {(entry) => (
-                  <button
-                    type="button"
-                    class={`pengu-settings-sidebar-item${drawerState.activeId === entry.id ? ' is-active' : ''}`}
-                    onClick={() => open(entry.id)}
-                  >
-                    <Show when={entry.icon}>
-                      <span class="pengu-settings-sidebar-icon">{entry.icon}</span>
-                    </Show>
-                    <span class="pengu-settings-sidebar-name">{entry.name}</span>
-                  </button>
+          <div class="pengu-settings-title-bar">
+            <div class="pengu-settings-title">
+              <span>Pengu</span>
+              <Show when={active()}>
+                {(e) => (
+                  <>
+                    <span class="pengu-settings-title-break">/</span>
+                    <span class="pengu-settings-title-current">{e().name}</span>
+                  </>
                 )}
-              </For>
-            </Show>
-          </aside>
+              </Show>
+            </div>
+          </div>
 
-          <main class="pengu-settings-content">
-            <header class="pengu-settings-header">
-              <div class="pengu-settings-header-text">
-                <Show when={active()} fallback={<h2 class="pengu-settings-title">Settings</h2>}>
+          <div class="pengu-settings-content">
+            <div class="pengu-settings-navs">
+              <lol-uikit-scrollable attr:overflow-masks="enabled" class="pengu-settings-nav-scroller">
+                <div class="pengu-settings-nav-title">Plugins</div>
+                <Show
+                  when={entries().length > 0}
+                  fallback={<div class="pengu-settings-nav-empty">No plugins have registered settings.</div>}
+                >
+                  <lol-uikit-navigation-bar attr:direction="down" attr:type="tabbed">
+                    <For each={entries()}>
+                      {(entry) => (
+                        <lol-uikit-navigation-item
+                          class="pengu-settings-nav"
+                          attr:active={drawerState.activeId === entry.id ? 'true' : null}
+                          onClick={() => open(entry.id)}
+                        >
+                          <div>{entry.name}</div>
+                        </lol-uikit-navigation-item>
+                      )}
+                    </For>
+                  </lol-uikit-navigation-bar>
+                </Show>
+              </lol-uikit-scrollable>
+            </div>
+
+            <lol-uikit-scrollable attr:overflow-masks="enabled" class="pengu-settings-options-scroller">
+              <div class="pengu-settings-options">
+                <Show
+                  when={active()}
+                  fallback={<div class="pengu-settings-text">Select a plugin to configure.</div>}
+                >
                   {(e) => (
                     <>
-                      <h2 class="pengu-settings-title">{e().name}</h2>
                       <Show when={e().description}>
-                        <p class="pengu-settings-description">{e().description}</p>
+                        <div class="pengu-settings-row pengu-settings-text">{e().description}</div>
                       </Show>
+                      <Form entry={e()} />
                     </>
                   )}
                 </Show>
               </div>
-              <button
-                type="button"
-                class="pengu-settings-close"
-                onClick={close}
-                aria-label="Close"
-              >
-                <svg width="14" height="14" viewBox="0 0 10 10" fill="currentColor">
-                  <polygon points="10.2,0.7 9.5,0 5.1,4.4 0.7,0 0,0.7 4.4,5.1 0,9.5 0.7,10.2 5.1,5.8 9.5,10.2 10.2,9.5 5.8,5.1" />
-                </svg>
-              </button>
-            </header>
+            </lol-uikit-scrollable>
+          </div>
 
-            <div class="pengu-settings-body">
-              <Show
-                when={active()}
-                fallback={<div class="pengu-settings-placeholder">Select a plugin to configure.</div>}
-              >
-                {(e) => <Form entry={e()} />}
-              </Show>
-            </div>
-          </main>
-        </div>
+          <div class="pengu-settings-footer">
+            <lol-uikit-flat-button-group attr:type="window-popup" class="pengu-settings-close-container">
+              <lol-uikit-flat-button class="pengu-settings-close-button" onClick={close}>
+                Done
+              </lol-uikit-flat-button>
+            </lol-uikit-flat-button-group>
+          </div>
+        </lol-uikit-dialog-frame>
       </div>
     </Show>
   );

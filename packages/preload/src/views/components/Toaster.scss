@@ -58,8 +58,9 @@
   padding: 0.625rem 0.75rem;
   background-color: $surface;
   color: $fg-soft;
+  border: 1px solid $border;
+  border-left: 2px solid $border-strong;
   border-radius: $radius-lg;
-  border-left: 4px solid transparent;
   box-shadow: $shadow-md;
   font-size: 0.875rem;
 
@@ -87,7 +88,7 @@
     }
   }
   &-custom {
-    border-left-color: transparent;
+    border-left-color: $border-strong;
   }
 
   &-icon {
