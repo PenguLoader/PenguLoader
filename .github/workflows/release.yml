@@ -66,8 +66,11 @@ jobs:
       - name: Refuse to release on the development trust key
         shell: bash
         run: |
-          if grep -qE 'PENGU_TRUST_KEY_IS_DEV[[:space:]]*=[[:space:]]*true' core/boot/trust_key.h; then
-            echo "::error file=core/boot/trust_key.h::Still on the development trust key. Run build/new-trust-key.ps1 in the signing environment, replace PENGU_TRUST_PUBKEY, store the private half as PENGU_TRUST_KEY, and set PENGU_TRUST_KEY_IS_DEV to false."
+          # Passes only on finding the flag set to false. A missing file, a
+          # moved file or a reworded line fails, where looking for `true` and
+          # finding nothing used to pass.
+          if ! grep -qE 'PENGU_TRUST_KEY_IS_DEV[[:space:]]*=[[:space:]]*false[[:space:]]*;' core/boot/trust_key.h; then
+            echo "::error file=core/boot/trust_key.h::Still on the development trust key, or the flag was not found. Run build/new-trust-key.ps1 in the signing environment, replace PENGU_TRUST_PUBKEY, store the private half as PENGU_TRUST_KEY, and set PENGU_TRUST_KEY_IS_DEV to false."
             exit 1
           fi
 

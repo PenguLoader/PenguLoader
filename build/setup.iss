@@ -136,7 +136,12 @@ Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: de
 Name: "{autoprograms}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 
 [Run]
-Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent runascurrentuser
+; No runascurrentuser: that starts the app as the account that approved the
+; elevation prompt. On a standard account that is an administrator's, and the
+; app's first run would move the v1.1.6 plugins, config and datastore into that
+; administrator's profile. A postinstall entry runs as the user who started
+; Setup by default, which is whose data it is.
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 ; The boot itself is removed in code (ordered against the registry); this
