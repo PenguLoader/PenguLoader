@@ -60,7 +60,19 @@ public partial class PluginsApi
         // hash it directly. lowercase + Fnv1a matches DisabledList semantics.
         var hash = Fnv1a.Hash(path.ToLowerInvariant());
 
+        // Same rule as RevealInFolder: the path comes over the bridge. An
+        // absolute path or "../.." would let the rename below reach any
+        // `name_` file on disk, and a path that names no plugin would only
+        // add a dead hash to the config.
+        var root = System.IO.Path.GetFullPath(pluginsDir);
+        var full = System.IO.Path.GetFullPath(
+            System.IO.Path.Combine(root, path.Replace('/', System.IO.Path.DirectorySeparatorChar)));
+        if (!IsContainedIn(full, root))
+            throw new ArgumentException($"'{path}' is not inside the plugins folder");
+
         var (entryPath, isLegacyDisabled) = ResolveEntryPath(pluginsDir, path);
+        if (!File.Exists(entryPath))
+            throw new ArgumentException($"no plugin at '{path}'");
 
         bool enabledNow;
         if (isLegacyDisabled)
