@@ -69,7 +69,7 @@ public static class AppHost
 
         // Bridge surface registered with every window opened by the host.
         // PingApi is the diagnostic round-trip; A.1 is ConfigApi; A.2 is
-        // PluginsApi; A.3 is HostApi/LeagueApi/I18nApi/FsApi/PathApi;
+        // PluginsApi; A.3 is HostApi/LeagueApi/I18nApi;
         // C.1 adds ActivationApi (real actions land in C.2/C.3).
         var handlers = new List<IJsInteropDispatcher>
         {
@@ -79,8 +79,6 @@ public static class AppHost
             new Api.HostApi(host),
             new Api.LeagueApi(),
             new Api.I18nApi(),
-            new Api.FsApi(),
-            new Api.PathApi(),
             new Api.ActivationApi(configStore, registry, bus, host.CoreModulePath),
             new Api.UpdateApi(),
         };

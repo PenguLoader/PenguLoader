@@ -13,7 +13,3 @@ public sealed record HostInfo(
     bool IsAdmin,
     string Locale);
 
-/// <summary>
-/// One entry returned from <c>pengu.fs.readDir(path)</c>.
-/// </summary>
-public sealed record DirEntry(string Name, bool IsDir);

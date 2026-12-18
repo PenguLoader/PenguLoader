@@ -24,6 +24,25 @@ public sealed class Browser : IBrowserHost
 
     public bool IsReady => _webView is not null;
 
+    /// <summary>
+    /// The one place the hub is served from: the Vite server in a
+    /// <c>--dev</c> run, the packed bundle otherwise. The bridge is injected
+    /// into every document this web view loads and hands out the host API, so
+    /// the web view is kept on this origin and messages from anywhere else
+    /// are dropped.
+    /// </summary>
+    private static readonly string s_hubOrigin = (AppEnv.DevUrl ?? "app://hub").TrimEnd('/');
+
+    internal static bool IsHubUrl(string? url) => IsUnder(url, s_hubOrigin);
+
+    internal static bool IsUnder(string? url, string origin)
+    {
+        if (string.IsNullOrEmpty(url)) return false;
+        if (!url.StartsWith(origin, StringComparison.OrdinalIgnoreCase)) return false;
+        // "app://hub" must not also admit "app://hub.evil" or "app://hubx".
+        return url.Length == origin.Length || url[origin.Length] is '/' or '?' or '#';
+    }
+
     public event Action<string>? WebMessageReceivedAsJson;
     public event Action? NavigationCompleted;
 
@@ -72,6 +91,14 @@ public sealed class Browser : IBrowserHost
     {
         var msgHandler = new WebMessageReceivedHandler(args =>
         {
+            string? source = null;
+            try { source = args.GetSource(); } catch { /* treated as foreign */ }
+            if (!IsHubUrl(source))
+            {
+                Log.Warn("Dropped a bridge message from {0}", source ?? "(unknown)");
+                return;
+            }
+
             string? json = null;
             try { json = args.GetwebMessageAsJson(); } catch { /* not JSON */ }
             if (!string.IsNullOrEmpty(json))
@@ -79,6 +106,22 @@ public sealed class Browser : IBrowserHost
         });
         _handlers.Add(msgHandler);
         wv.add_WebMessageReceived(msgHandler, out _);
+
+        // Dropping a file or a link on the window, or any script setting
+        // location, would otherwise load that page here with the bridge in it.
+        var startingHandler = new NavigationStartingHandler(args =>
+        {
+            var target = args.Geturi();
+            if (IsHubUrl(target)) return;
+            args.SetCancel(1);
+            Log.Warn("Blocked navigation to {0}", target);
+        });
+        _handlers.Add(startingHandler);
+        wv.add_NavigationStarting(startingHandler, out _);
+
+        var newWindowHandler = new NewWindowRequestedHandler();
+        _handlers.Add(newWindowHandler);
+        wv.add_NewWindowRequested(newWindowHandler, out _);
 
         var navHandler = new NavigationCompletedHandler(_ => NavigationCompleted?.Invoke());
         _handlers.Add(navHandler);

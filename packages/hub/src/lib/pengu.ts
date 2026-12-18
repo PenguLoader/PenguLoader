@@ -122,8 +122,6 @@ export interface HostInfo {
   locale: string
 }
 
-export interface DirEntry { name: string; isDir: boolean }
-
 /**
  * Result of `pengu.update.check()`. Null when the running build is on the
  * latest published release.
@@ -197,21 +195,6 @@ export interface PenguBridge {
 
   i18n: {
     getSystemLocale(): Promise<string>
-  }
-
-  fs: {
-    readText(path: string): Promise<string>
-    writeText(path: string, content: string): Promise<void>
-    exists(path: string): Promise<boolean>
-    readDir(path: string): Promise<DirEntry[]>
-  }
-
-  path: {
-    /**
-     * Join path segments. Bridge wire format requires a single argument, so
-     * pass an array (not rest-params). Empty input -> empty string.
-     */
-    join(parts: string[]): Promise<string>
   }
 
   update: {

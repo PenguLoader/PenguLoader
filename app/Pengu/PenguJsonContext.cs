@@ -41,8 +41,6 @@ namespace Pengu;
 [JsonSerializable(typeof(PluginInfo))]
 [JsonSerializable(typeof(PluginInfo[]))]
 [JsonSerializable(typeof(HostInfo))]
-[JsonSerializable(typeof(DirEntry))]
-[JsonSerializable(typeof(DirEntry[]))]
 [JsonSerializable(typeof(UpdateInfo))]
 [JsonSerializable(typeof(GithubRelease))]
 [JsonSerializable(typeof(WindowState))]
