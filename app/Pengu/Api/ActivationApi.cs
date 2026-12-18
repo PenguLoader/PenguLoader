@@ -101,7 +101,10 @@ public partial class ActivationApi
         ActivationResult result;
         try
         {
-            result = await action.SetActiveAsync(active, default).ConfigureAwait(false);
+            // No ConfigureAwait(false) in this method or RemoveBoot: what
+            // follows publishes on the bus, which posts to the web view, and
+            // that has to happen on the UI thread the call came in on.
+            result = await action.SetActiveAsync(active, default);
         }
         catch (Exception ex)
         {
@@ -115,7 +118,7 @@ public partial class ActivationApi
             // user toggled to <active> but the action might have ended up
             // in a different state (e.g. UAC denied so nothing changed).
             bool nowActive;
-            try { nowActive = await action.IsActiveAsync(default).ConfigureAwait(false); }
+            try { nowActive = await action.IsActiveAsync(default); }
             catch { nowActive = active; }
             EmitStateChanged(nowActive);
         }
@@ -160,7 +163,7 @@ public partial class ActivationApi
         ActivationResult result;
         try
         {
-            result = await stub.RemoveBootAsync(default).ConfigureAwait(false);
+            result = await stub.RemoveBootAsync(default);
         }
         catch (Exception ex)
         {

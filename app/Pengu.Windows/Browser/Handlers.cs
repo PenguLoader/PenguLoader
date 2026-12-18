@@ -88,6 +88,37 @@ internal partial class NavigationCompletedHandler
 }
 
 [GeneratedComClass]
+internal partial class NavigationStartingHandler
+    : ICoreWebView2NavigationStartingEventHandler
+{
+    private readonly Action<ICoreWebView2NavigationStartingEventArgs> _onStarting;
+    public NavigationStartingHandler(Action<ICoreWebView2NavigationStartingEventArgs> onStarting) => _onStarting = onStarting;
+
+    public void Invoke(ICoreWebView2 sender, ICoreWebView2NavigationStartingEventArgs args)
+    {
+        // A handler that throws must not let the navigation through.
+        try { _onStarting(args); }
+        catch (Exception ex)
+        {
+            Pengu.Logging.Log.Error(ex, "NavigationStarting handler threw");
+            try { args.SetCancel(1); } catch { /* nothing left to do */ }
+        }
+    }
+}
+
+[GeneratedComClass]
+internal partial class NewWindowRequestedHandler
+    : ICoreWebView2NewWindowRequestedEventHandler
+{
+    public void Invoke(ICoreWebView2 sender, ICoreWebView2NewWindowRequestedEventArgs args)
+    {
+        // No pop-ups: external links go through host.openExternal. Handled
+        // with no window supplied means "open nothing".
+        try { args.SetHandled(1); } catch (Exception ex) { Pengu.Logging.Log.Error(ex, "NewWindowRequested handler threw"); }
+    }
+}
+
+[GeneratedComClass]
 internal partial class WebResourceRequestedHandler
     : ICoreWebView2WebResourceRequestedEventHandler
 {

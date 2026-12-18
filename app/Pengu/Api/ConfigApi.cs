@@ -30,7 +30,16 @@ public partial class ConfigApi
     [JsInvokable]
     public Task Write(ConfigSnapshot patch)
     {
-        _store.Write(patch);
+        // The hub reads config once and writes its whole copy back on every
+        // settings change. The disabled-plugins list is not its to write:
+        // PluginsApi.ToggleEnabled owns it, and the hub's copy is as old as
+        // its last load, so taking it from the patch undid every toggle made
+        // since.
+        var current = _store.Read();
+        _store.Write(patch with
+        {
+            App = patch.App with { DisabledPlugins = current.App.DisabledPlugins },
+        });
         return Task.CompletedTask;
     }
 }

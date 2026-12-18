@@ -347,17 +347,11 @@ i18n.getSystemLocale()              string                 e.g. "en-US"
 
 That's it — `packages/hub/translations.json` stays embedded in the hub bundle (TS-side). Host only tells the UI what locale to default to.
 
-### 8.7 `pengu.fs`, `pengu.path` — minimal escape hatches
+### 8.7 `pengu.fs`, `pengu.path` — removed
 
-```
-fs.readText(path)                   string
-fs.writeText(path, content)         void
-fs.exists(path)                     bool
-fs.readDir(path)                    DirEntry[]             [{ name, isDir }]
-path.join(...parts)                 string
-```
+There is no general file access on the bridge. `fs.*` read and wrote any path the caller named, nothing in the hub used it, and the bridge is reachable from every document the web view loads. If a new use case needs a file, add a domain method that owns its paths.
 
-These exist for niche needs that aren't covered by domain methods. Config, plugins, league, datastore — none of these use `fs` anymore; that's the whole point of the redesign. If a new use case needs more, add a domain method, not more `fs.*`.
+The web view is also kept on the hub's own origin (`app://hub`, or the `--dev` URL): other navigations and pop-ups are cancelled, and bridge messages from any other source are dropped.
 
 ### 8.8 Push events
 
