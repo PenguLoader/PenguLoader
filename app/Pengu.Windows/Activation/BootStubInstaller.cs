@@ -107,6 +107,14 @@ internal static class BootStubInstaller
     }
 
     /// <summary>Run a composed command elevated. One UAC prompt.</summary>
+    /// <summary>
+    /// <see cref="RunElevated"/> on a pool thread. It waits for the UAC prompt
+    /// and then for the command; on the UI thread that froze the window
+    /// ("not responding") for as long as the prompt was up.
+    /// </summary>
+    public static Task<ActivationResult> RunElevatedAsync(string command, string stage)
+        => Task.Run(() => RunElevated(command, stage));
+
     public static ActivationResult RunElevated(string command, string stage)
     {
         try

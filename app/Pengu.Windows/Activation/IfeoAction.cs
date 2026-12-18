@@ -80,7 +80,7 @@ internal sealed class IfeoAction : IActivationAction, IBootStub
         }
     }
 
-    public Task<ActivationResult> SetActiveAsync(bool active, CancellationToken ct)
+    public async Task<ActivationResult> SetActiveAsync(bool active, CancellationToken ct)
     {
         if (!active)
         {
@@ -88,9 +88,9 @@ internal sealed class IfeoAction : IActivationAction, IBootStub
             // installed and IFEO stays wired; with no pointer it just launches
             // the client untouched. Removing the boot is a separate, explicit
             // action — see RemoveBootAsync.
-            return Task.FromResult(ActivePointer.Clear(_dataRoot)
+            return ActivePointer.Clear(_dataRoot)
                 ? ActivationResult.Success
-                : ActivationResult.Fail("Could not clear the activation pointer", "ClearPointer"));
+                : ActivationResult.Fail("Could not clear the activation pointer", "ClearPointer");
         }
 
         // Elevate at most once, and only when something machine-wide is
@@ -102,8 +102,8 @@ internal sealed class IfeoAction : IActivationAction, IBootStub
         {
             var install = BootStubInstaller.BuildInstallCommand(_exeDir);
             if (install is null)
-                return Task.FromResult(ActivationResult.Fail(
-                    $"{BootStubInstaller.FileName} is missing from the install folder", "Install"));
+                return ActivationResult.Fail(
+                    $"{BootStubInstaller.FileName} is missing from the install folder", "Install");
 
             steps.Add(install);
         }
@@ -121,17 +121,17 @@ internal sealed class IfeoAction : IActivationAction, IBootStub
 
         if (steps.Count > 0)
         {
-            var result = BootStubInstaller.RunElevated(string.Join(" && ", steps), stage);
+            var result = await BootStubInstaller.RunElevatedAsync(string.Join(" && ", steps), stage);
             if (!result.Ok)
-                return Task.FromResult(result);
+                return result;
         }
 
         // The part that doesn't need admin, and the only part a user repeats.
         if (!ActivePointer.Write(_dataRoot, _exeDir))
-            return Task.FromResult(ActivationResult.Fail("Could not write the activation pointer", "WritePointer"));
+            return ActivationResult.Fail("Could not write the activation pointer", "WritePointer");
 
         Log.Info("IfeoAction: activated for this user ({0})", _exeDir);
-        return Task.FromResult(ActivationResult.Success);
+        return ActivationResult.Success;
     }
 
     public Task<BootStubState> GetBootStateAsync(CancellationToken ct)
@@ -148,26 +148,41 @@ internal sealed class IfeoAction : IActivationAction, IBootStub
             LastRefusal: ActivePointer.ReadLastRefusal(_dataRoot)));
     }
 
-    public Task<ActivationResult> RemoveBootAsync(CancellationToken ct)
+    public async Task<ActivationResult> RemoveBootAsync(CancellationToken ct)
     {
         // Registry first, stub second — see IBootStub for why the order is
         // load-bearing. Chained with && so an interrupted run can only stop
         // in the safe place.
-        var command =
-            $"reg delete \"HKLM\\{IfeoSubKey}\\{TargetExe}\" /f && " +
-            $"del /f /q \"{BootStubInstaller.InstalledPath}\"";
+        var command = BuildRemoveCommand($@"HKLM\{IfeoSubKey}\{TargetExe}", BootStubInstaller.InstalledPath);
 
-        var result = BootStubInstaller.RunElevated(command, "RemoveBoot");
+        var result = await BootStubInstaller.RunElevatedAsync(command, "RemoveBoot");
         if (!result.Ok)
-            return Task.FromResult(result);
+            return result;
 
         // This user's pointer is meaningless now; other users' pointers go
         // inert on their own.
         ActivePointer.Clear(_dataRoot);
 
         Log.Info("IfeoAction: boot removed");
-        return Task.FromResult(ActivationResult.Success);
+        return ActivationResult.Success;
     }
+
+    /// <summary>
+    /// The cmd line that takes the boot out: registry key, then file.
+    ///
+    /// <para>Each half is skipped when there is nothing to remove, so a
+    /// half-removed boot (key gone, file left) can be finished. A bare
+    /// <c>reg delete … &amp;&amp; del …</c> could not: reg exits 1 on a missing
+    /// key and the file was never reached.</para>
+    ///
+    /// <para>The order still holds. If the key is there and will not delete,
+    /// cmd exits before the file is touched: IFEO pointing at a missing DLL
+    /// stops the client from starting.</para>
+    /// </summary>
+    internal static string BuildRemoveCommand(string key, string file) =>
+        $"(reg query \"{key}\" >nul 2>&1 && (reg delete \"{key}\" /f || exit 1)) & " +
+        $"(if exist \"{file}\" del /f /q \"{file}\") & " +
+        $"(if exist \"{file}\" (exit 1) else (exit 0))";
 
     // Daemon callbacks are no-ops for Universal mode — IFEO fires from
     // kernel-side image-load redirection, not from RCS announcements.
