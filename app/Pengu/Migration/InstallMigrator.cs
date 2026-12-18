@@ -46,26 +46,33 @@ public static class InstallMigrator
                 Directory.CreateDirectory(dstDir);
             File.Move(src, dst);
             Log.Info("Migrated {0} -> {1}", src, dst);
+            return;
         }
         catch (IOException)
         {
-            // Cross-volume move; fall back to copy + delete.
-            try
-            {
-                File.Copy(src, dst, overwrite: false);
-                File.Delete(src);
-                Log.Info("Migrated {0} -> {1} (cross-volume copy)", src, dst);
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Failed to migrate {0} (copy fallback)", src);
-                TryDelete(dst);
-            }
+            // Cross-volume, or the source is in use: copy, then delete.
         }
         catch (Exception ex)
         {
             Log.Error(ex, "Failed to migrate {0}", src);
+            return;
         }
+
+        try
+        {
+            File.Copy(src, dst, overwrite: false);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to migrate {0} (copy fallback)", src);
+            TryDelete(dst);
+            return;
+        }
+
+        // The copy is the migration. A source that will not delete is left
+        // behind, not a reason to throw the copy away.
+        Log.Info("Migrated {0} -> {1} (copy)", src, dst);
+        TryDelete(src);
     }
 
     private static void TryMoveDir(string src, string dst)
@@ -77,30 +84,52 @@ public static class InstallMigrator
         {
             Directory.Move(src, dst);
             Log.Info("Migrated {0}\\ -> {1}\\", src, dst);
+            return;
         }
         catch (IOException)
         {
-            // Cross-volume; fall back to recursive copy + delete.
-            try
-            {
-                CopyDirectory(src, dst);
-                Directory.Delete(src, recursive: true);
-                Log.Info("Migrated {0}\\ -> {1}\\ (cross-volume copy)", src, dst);
-            }
-            catch (Exception ex)
-            {
-                Log.Error(ex, "Failed to migrate {0}\\ (copy fallback)", src);
-                // Roll back partial destination so the next launch retries cleanly.
-                if (Directory.Exists(dst))
-                {
-                    try { Directory.Delete(dst, recursive: true); } catch { /* best effort */ }
-                }
-            }
+            // Cross-volume, or something in the tree is in use: copy, then delete.
         }
         catch (Exception ex)
         {
             Log.Error(ex, "Failed to migrate {0}\\", src);
+            return;
         }
+
+        CopyThenDelete(src, dst);
+    }
+
+    /// <summary>
+    /// The fallback for a directory that cannot be moved. Two separate steps
+    /// with two separate failure rules:
+    ///
+    /// <para>If the <b>copy</b> fails, the source is still whole, so the
+    /// partial destination is removed and the next launch retries.</para>
+    ///
+    /// <para>Once the copy is complete, the destination is the migrated data
+    /// and is never removed. Deleting the source is clean-up: a failure there
+    /// leaves files behind in the old place and nothing else. It used to roll
+    /// the destination back, after the delete had already taken most of the
+    /// source with it — and it fails on any read-only file, which every
+    /// git-cloned plugin has under <c>.git</c>.</para>
+    /// </summary>
+    internal static bool CopyThenDelete(string src, string dst)
+    {
+        try
+        {
+            CopyDirectory(src, dst);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to migrate {0}\\ (copy fallback)", src);
+            DeleteDirectory(dst);
+            return false;
+        }
+
+        Log.Info("Migrated {0}\\ -> {1}\\ (copy)", src, dst);
+        if (!DeleteDirectory(src))
+            Log.Warn("Migrated {0}\\, but the old folder could not be fully removed", src);
+        return true;
     }
 
     private static void CopyDirectory(string src, string dst)
@@ -115,6 +144,35 @@ public static class InstallMigrator
         {
             var leaf = Path.GetFileName(sub);
             CopyDirectory(sub, Path.Combine(dst, leaf));
+        }
+    }
+
+    /// <summary>Delete a tree, read-only files included (Directory.Delete
+    /// stops at those). Best effort: false if anything is left.</summary>
+    private static bool DeleteDirectory(string path)
+    {
+        try
+        {
+            if (!Directory.Exists(path)) return true;
+
+            foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
+            {
+                try
+                {
+                    var attributes = File.GetAttributes(file);
+                    if ((attributes & FileAttributes.ReadOnly) != 0)
+                        File.SetAttributes(file, attributes & ~FileAttributes.ReadOnly);
+                }
+                catch { /* the delete below reports it */ }
+            }
+
+            Directory.Delete(path, recursive: true);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Warn("Could not remove {0}: {1}", path, ex.Message);
+            return false;
         }
     }
 
