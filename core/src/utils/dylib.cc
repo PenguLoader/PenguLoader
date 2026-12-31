@@ -146,3 +146,57 @@ void *dylib::find_memory(const void *rladdr, const char *pattern)
     else
         return scan_memory_bytes(base_address, lib_size, patern_bytes);
 }
+
+#if OS_WIN
+bool dylib::patch_iat(void *module, const char *dll_name, const char *func_name, void *new_func)
+{
+    if (!module || !dll_name || !func_name || !new_func)
+        return false;
+
+    auto base = reinterpret_cast<uint8_t *>(module);
+    auto dos = reinterpret_cast<IMAGE_DOS_HEADER *>(base);
+    if (dos->e_magic != IMAGE_DOS_SIGNATURE)
+        return false;
+
+    auto nt = reinterpret_cast<IMAGE_NT_HEADERS *>(base + dos->e_lfanew);
+    if (nt->Signature != IMAGE_NT_SIGNATURE)
+        return false;
+
+    auto &dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (!dir.VirtualAddress || !dir.Size)
+        return false;
+
+    auto desc = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR *>(base + dir.VirtualAddress);
+    for (; desc->Name != 0; ++desc)
+    {
+        auto mod_name = reinterpret_cast<const char *>(base + desc->Name);
+        if (_stricmp(mod_name, dll_name) != 0)
+            continue;
+
+        auto orig_thunk = reinterpret_cast<IMAGE_THUNK_DATA *>(
+            base + (desc->OriginalFirstThunk ? desc->OriginalFirstThunk : desc->FirstThunk));
+        auto iat_thunk = reinterpret_cast<IMAGE_THUNK_DATA *>(base + desc->FirstThunk);
+
+        for (; orig_thunk->u1.AddressOfData != 0; ++orig_thunk, ++iat_thunk)
+        {
+            if (IMAGE_SNAP_BY_ORDINAL(orig_thunk->u1.Ordinal))
+                continue;
+
+            auto imp = reinterpret_cast<IMAGE_IMPORT_BY_NAME *>(base + orig_thunk->u1.AddressOfData);
+            if (strcmp(reinterpret_cast<const char *>(imp->Name), func_name) == 0)
+            {
+                DWORD old_protect = 0;
+                if (VirtualProtect(&iat_thunk->u1.Function, sizeof(void *), PAGE_READWRITE, &old_protect))
+                {
+                    iat_thunk->u1.Function = reinterpret_cast<ULONG_PTR>(new_func);
+                    VirtualProtect(&iat_thunk->u1.Function, sizeof(void *), old_protect, &old_protect);
+                    return true;
+                }
+                return false;
+            }
+        }
+    }
+
+    return false;
+}
+#endif

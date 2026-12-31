@@ -405,6 +405,14 @@ One coupling to be aware of: `apply_vibrancy`'s Mica branch sets the frame margi
 
 If `silent_mode` is enabled, [`window.cc:96-110`](../core/src/browser/window.cc#L96-L110) hooks `ShowWindow`, `SetWindowPos`, and the window's `WndProc` to suppress LCU's own foreground/topmost calls. This is for users who don't want LCU flashing or popping itself topmost on matchmaking-found / postgame events. As a side-effect, the post-game lobby will not auto-show the client window.
 
+#### High-refresh-rate fixes (Windows-only)
+
+Three default-on switches address Windows-specific bottlenecks in Riot's CEF 108 shell that otherwise make the Client feel capped or stuttery on high-refresh-rate displays:
+
+- **`fix_os_version`**: `LeagueClientUx.exe` and `LeagueClientUxRender.exe` ship a minimal PE manifest with no Windows 10/11 `<supportedOS>` GUIDs, so `GetVersionExW` reports Windows 8.0 (`6.2`). Chromium's GPU workaround list treats that as pre-Win10 and disables DirectComposition, hardware overlays, and zero-copy video. Patching `libcef.dll`'s IAT for `GetVersionExW` / `VerifyVersionInfoW` to call `ntdll!RtlGetVersion` / `ntdll!RtlVerifyVersionInfo` restores real version detection across the browser, renderer, and GPU subprocesses. Because `win32k` also rejects `WS_EX_LAYERED` on `WS_CHILD` windows for unmanifested processes (causing `ChildWindowWin::Initialize` to fail creating `"Intermediate D3D Window"`), the GPU process additionally retries `CreateWindowExW` without `WS_EX_LAYERED` while keeping `WS_EX_NOREDIRECTIONBITMAP`.
+- **`native_window_drag`**: Riot drags `RCLIENT` inside a `WH_MOUSE` hook calling `MoveWindow` per pointer event, triggering monitor enumeration and synchronous `WM_MOVE` CEF notifications on every mouse sample. Patching `SetWindowsHookExW` and `MoveWindow` in `LeagueClientUx.exe`'s IAT hands off real drags to Windows' native `DefWindowProcW(..., WM_SYSCOMMAND, SC_MOVE | HTCAPTION, 0)` DWM modal move loop, suppresses per-pixel `WM_MOVE` spam mid-drag, and resets Riot's drag state via a synthetic `WM_LBUTTONUP` on completion.
+- **`fix_remoting_poll`**: LCUX's 16 ms UI-thread timer calls `RiotRemoting::Poll(client, timeout_ms=10, stop_early=false)`, whose second loop busy-spins non-blocking `select(0)` for ~9–10 ms every 16 ms on the Win32 main thread, stalling both `RCLIENT` and DevTools. Pattern-patching `xor r8d, r8d` to `mov r8b, 1` (`stop_early=true`) keeps the 10 ms drain budget for multi-KB WebSocket frames and bursts while breaking immediately as soon as the socket has no more pending data.
+
 ### 3.8 Renderer-to-browser IPC
 
 The browser-side `on_process_message_received` handler ([`browser.cc:56-99`](../core/src/browser/browser.cc#L56-L99)) understands four message names from the renderer:
@@ -680,6 +688,9 @@ The config file lives next to the loader binary as `config` (no extension). It's
 | `use_transparency` | bool | `true` | Transparent window surface — the `GetBackgroundColor` patch, the window re-parent, and the `Effect` vibrancy API |
 | `use_decorations` | bool | `true` | Native drop shadow + Win11 rounded corners (`enable_shadow`). Windows-only; ignored on macOS |
 | `use_logging` | bool | `true` | Let CEF write `<LoL>\debug.log`. Off appends `--log-severity=disable`. Surfaced in the hub **inverted**, as "Prevent Logging" |
+| `fix_os_version` | bool | `true` | Report real Windows 10/11 version to `libcef.dll` and allow DirectComposition child swapchain windows despite LCUX's missing `<supportedOS>` manifest. Windows-only; ignored on macOS |
+| `native_window_drag` | bool | `true` | Hand off LCUX's `WH_MOUSE` `MoveWindow` drag loop to Windows' native `SC_MOVE` DWM move loop. Windows-only; ignored on macOS |
+| `fix_remoting_poll` | bool | `true` | Patch LCUX's 16 ms UI-thread `RiotRemoting::Poll` call from `stop_early=false` to `stop_early=true` so WebSocket bursts still drain up to the 10 ms budget while eliminating idle main-thread busy-spin stalls. Windows-only; ignored on macOS |
 | `debug_port` | int | `0` | Append `--remote-debugging-port=<port>` (undocumented) |
 | `league_dir` | path | `""` | Used by the loader (symlink mode) to locate the LoL install |
 

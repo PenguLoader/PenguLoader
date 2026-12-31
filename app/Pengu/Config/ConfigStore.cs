@@ -122,7 +122,10 @@ public sealed class ConfigStore
             UseProxy: IniReader.ParseBool(map.Get("client", "use_proxy"), d.Client.UseProxy),
             UseTransparency: IniReader.ParseBool(map.Get("client", "use_transparency"), d.Client.UseTransparency),
             UseDecorations: IniReader.ParseBool(map.Get("client", "use_decorations"), d.Client.UseDecorations),
-            UseLogging: IniReader.ParseBool(map.Get("client", "use_logging"), d.Client.UseLogging));
+            UseLogging: IniReader.ParseBool(map.Get("client", "use_logging"), d.Client.UseLogging),
+            FixOsVersion: IniReader.ParseBool(map.Get("client", "fix_os_version"), d.Client.FixOsVersion),
+            NativeWindowDrag: IniReader.ParseBool(map.Get("client", "native_window_drag"), d.Client.NativeWindowDrag),
+            FixRemotingPoll: IniReader.ParseBool(map.Get("client", "fix_remoting_poll"), d.Client.FixRemotingPoll));
 
         return new ConfigSnapshot(app, client);
     }
@@ -157,9 +160,12 @@ public sealed class ConfigStore
         map.Set("client", "use_devtools",     IniWriter.FormatBool(c.UseDevtools));
         map.Set("client", "use_riotclient",   IniWriter.FormatBool(c.UseRiotclient));
         map.Set("client", "use_proxy",        IniWriter.FormatBool(c.UseProxy));
-        map.Set("client", "use_transparency", IniWriter.FormatBool(c.UseTransparency));
-        map.Set("client", "use_decorations",  IniWriter.FormatBool(c.UseDecorations));
-        map.Set("client", "use_logging",      IniWriter.FormatBool(c.UseLogging));
+        map.Set("client", "use_transparency",   IniWriter.FormatBool(c.UseTransparency));
+        map.Set("client", "use_decorations",    IniWriter.FormatBool(c.UseDecorations));
+        map.Set("client", "use_logging",        IniWriter.FormatBool(c.UseLogging));
+        map.Set("client", "fix_os_version",     IniWriter.FormatBool(c.FixOsVersion));
+        map.Set("client", "native_window_drag", IniWriter.FormatBool(c.NativeWindowDrag));
+        map.Set("client", "fix_remoting_poll",  IniWriter.FormatBool(c.FixRemotingPoll));
     }
 
     // -------- atomic flush --------

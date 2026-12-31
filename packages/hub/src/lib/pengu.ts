@@ -75,6 +75,9 @@ export interface ConfigSnapshot {
     use_transparency: boolean
     use_decorations: boolean
     use_logging: boolean
+    fix_os_version: boolean
+    native_window_drag: boolean
+    fix_remoting_poll: boolean
   }
 }
 

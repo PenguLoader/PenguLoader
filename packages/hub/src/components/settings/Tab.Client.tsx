@@ -89,6 +89,31 @@ export const TabClient: Component = () => {
         </Show>
       </OptionSet>
 
+      {/* Windows only — addresses Win32 PE-manifest, WH_MOUSE drag, and
+          LCUX UI-thread polling quirks that do not exist on macOS. */}
+      <Show when={!window.isMac}>
+        <OptionSet name="High-Refresh-Rate Fixes">
+          <CheckOption
+            caption="Fix Windows OS Version & DirectComposition"
+            message="Report the real Windows 10/11 version to Chromium and allow the DirectComposition swapchain window so hardware overlays and high-refresh presentation work properly."
+            checked={client.fix_os_version()}
+            onChange={client.fix_os_version}
+          />
+          <CheckOption
+            caption="Native Window Dragging"
+            message="Replace Riot's per-pixel WH_MOUSE MoveWindow drag loop with Windows' native DWM window drag for smooth high-refresh movement."
+            checked={client.native_window_drag()}
+            onChange={client.native_window_drag}
+          />
+          <CheckOption
+            caption="Fix Main-Thread Polling Stutter"
+            message="Eliminate the 10 ms busy-spin inside LCUX's 16 ms UI-thread timer that causes periodic stalls across both the Client and DevTools windows."
+            checked={client.fix_remoting_poll()}
+            onChange={client.fix_remoting_poll}
+          />
+        </OptionSet>
+      </Show>
+
       <OptionSet name="Developer">
         <CheckOption
           caption="Developer Tools"

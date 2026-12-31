@@ -373,6 +373,9 @@ namespace config
         bool use_transparency();
         bool use_decorations();
         bool use_logging();
+        bool fix_os_version();
+        bool native_window_drag();
+        bool fix_remoting_poll();
 
         // undocumented
         int debug_port();
@@ -550,4 +553,11 @@ namespace dylib
     /// @param pattern Matching pattern e.g `AA BB CC 00`, also allows wildcard `AA ?? FF`.
     ///
     void *find_memory(const void *rladdr, const char *pattern);
+
+#if OS_WIN
+    ///
+    /// Patch a named import in a loaded PE module's Import Address Table.
+    ///
+    bool patch_iat(void *module, const char *dll_name, const char *func_name, void *new_func);
+#endif
 }
