@@ -176,26 +176,33 @@ void browser::fix_remoting_poll()
 
     // In LeagueClientUx.exe's 16ms UI-thread timer, Riot calls
     // RiotRemoting::Poll(client, timeout_ms=10, stop_early=false):
-    //   45 33 C0              xor r8d, r8d
-    //   BA 0A 00 00 00        mov edx, 10
+    //   45 33 C0              xor r8d, r8d         ; stop_early = false
+    //   BA 0A 00 00 00        mov edx, 10          ; timeout_ms = 10
     //   49 8B 8E ?? ?? ?? ??  mov rcx, [r14+...]
     //   E8 ?? ?? ?? ??        call RiotRemoting_Poll
     //   90                    nop
-    // With stop_early=false and non-blocking select(0), the second loop busy-spins
-    // the entire Win32 UI thread for ~9-10 ms every 16 ms (causing stalls on both
-    // RCLIENT and DevTools). Setting timeout_ms=0 keeps loop 1 draining all pending
-    // LCU/WebSocket packets immediately while eliminating the 10ms UI-thread freeze.
+    // Because ClientWebSocketTransport::Recv reads at most 1024 bytes per call,
+    // loop 2 (bounded by timeout_ms=10) is required to drain multi-KB JSON frames
+    // and bursts without falling behind. Passing stop_early=false, however, makes
+    // loop 2 busy-spin non-blocking select(0) for the full ~9-10 ms even when the
+    // socket is empty, stalling both RCLIENT and DevTools every 16 ms.
+    // Patching `xor r8d, r8d` (45 33 C0) to `mov r8b, 1` (41 B0 01) passes
+    // stop_early=true while preserving the 10 ms upper bound, so loop 2 drains
+    // all available WebSocket data at full speed and breaks as soon as the socket
+    // reports no more pending data.
     HMODULE exe = GetModuleHandleW(nullptr);
     const char *pattern = "45 33 C0 BA 0A 00 00 00 49 8B ?? ?? ?? ?? ?? E8 ?? ?? ?? ?? 90";
     auto match = static_cast<uint8_t *>(dylib::find_memory(exe, pattern));
-    if (match != nullptr && match[3] == 0xBA && match[4] == 0x0A)
+    if (match != nullptr && match[0] == 0x45 && match[1] == 0x33 && match[2] == 0xC0)
     {
         DWORD old_protect = 0;
-        if (VirtualProtect(match + 4, 1, PAGE_EXECUTE_READWRITE, &old_protect))
+        if (VirtualProtect(match, 3, PAGE_EXECUTE_READWRITE, &old_protect))
         {
-            match[4] = 0x00;
-            VirtualProtect(match + 4, 1, old_protect, &old_protect);
-            FlushInstructionCache(GetCurrentProcess(), match + 4, 1);
+            match[0] = 0x41; // mov r8b, 1
+            match[1] = 0xB0;
+            match[2] = 0x01;
+            VirtualProtect(match, 3, old_protect, &old_protect);
+            FlushInstructionCache(GetCurrentProcess(), match, 3);
         }
     }
 }
