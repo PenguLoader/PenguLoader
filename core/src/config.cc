@@ -295,6 +295,21 @@ namespace config::options
         return get_config_value_bool(__func__, true);
     }
 
+    bool fix_os_version()
+    {
+        return get_config_value_bool(__func__, true);
+    }
+
+    bool native_window_drag()
+    {
+        return get_config_value_bool(__func__, true);
+    }
+
+    bool fix_remoting_poll()
+    {
+        return get_config_value_bool(__func__, true);
+    }
+
     int debug_port()
     {
         return get_config_value_int(__func__, 0);

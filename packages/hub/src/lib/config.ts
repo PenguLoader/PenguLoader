@@ -21,6 +21,9 @@ const defaultConfig: ConfigSnapshot = {
     use_transparency: true,
     use_decorations: true,
     use_logging: true,
+    fix_os_version: true,
+    native_window_drag: true,
+    fix_remoting_poll: true,
   },
 }
 

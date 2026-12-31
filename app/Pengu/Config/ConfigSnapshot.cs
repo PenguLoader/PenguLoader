@@ -34,9 +34,12 @@ public sealed record ConfigClient(
     [property: JsonPropertyName("use_devtools")]     bool UseDevtools,
     [property: JsonPropertyName("use_riotclient")]   bool UseRiotclient,
     [property: JsonPropertyName("use_proxy")]        bool UseProxy,
-    [property: JsonPropertyName("use_transparency")] bool UseTransparency,
-    [property: JsonPropertyName("use_decorations")]  bool UseDecorations,
-    [property: JsonPropertyName("use_logging")]      bool UseLogging);
+    [property: JsonPropertyName("use_transparency")]   bool UseTransparency,
+    [property: JsonPropertyName("use_decorations")]    bool UseDecorations,
+    [property: JsonPropertyName("use_logging")]        bool UseLogging,
+    [property: JsonPropertyName("fix_os_version")]     bool FixOsVersion,
+    [property: JsonPropertyName("native_window_drag")] bool NativeWindowDrag,
+    [property: JsonPropertyName("fix_remoting_poll")]  bool FixRemotingPoll);
 
 public static class ConfigDefaults
 {
@@ -58,5 +61,8 @@ public static class ConfigDefaults
             UseProxy: false,
             UseTransparency: true,
             UseDecorations: true,
-            UseLogging: true));
+            UseLogging: true,
+            FixOsVersion: true,
+            NativeWindowDrag: true,
+            FixRemotingPoll: true));
 }
